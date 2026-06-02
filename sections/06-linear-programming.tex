@@ -179,7 +179,7 @@ Bland 规则、单纯形复杂度现象、原始--对偶 KKT 条件、KKT 方程
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.85]
+\begin{tikzpicture}[>=Stealth, scale=0.85, every node/.style={font=\small}]
   \coordinate (A) at (0,0);
   \coordinate (B) at (3.2,0.25);
   \coordinate (C) at (3.7,1.85);
@@ -187,12 +187,16 @@ Bland 规则、单纯形复杂度现象、原始--对偶 KKT 条件、KKT 方程
   \coordinate (E) at (-0.45,1.25);
   \fill[green!10] (A)--(B)--(C)--(D)--(E)--cycle;
   \draw[thick] (A)--(B)--(C)--(D)--(E)--cycle;
-  \foreach \P/\name in {A/\(v_1\),B/\(v_2\),C/\(v_3\),D/\(v_4\),E/\(v_5\)}
-    \fill (\P) circle (1.3pt) node[above right] {\name};
+  \fill (A) circle (1.3pt) node[below left=2pt] {\(v_1\)};
+  \fill (B) circle (1.3pt) node[below right=2pt] {\(v_2\)};
+  \fill (C) circle (1.3pt) node[right=2pt] {\(v_3\)};
+  \fill (D) circle (1.3pt) node[above=2pt] {\(v_4\)};
+  \fill (E) circle (1.3pt) node[left=2pt] {\(v_5\)};
   \draw[red!65!black, thick] (-0.2,2.8) -- (3.95,0.9);
   \draw[red!40!black, dashed] (-0.35,2.15) -- (3.55,0.38);
-  \draw[->, red!70!black] (3.25,2.85) -- (2.45,1.15) node[midway,right] {\(-c\)};
-  \node at (1.75,-0.45) {极点/BFS};
+  \draw[->, red!70!black] (3.25,2.95) -- (2.52,1.42)
+    node[midway, right=3pt] {\(-c\)};
+  \node[fill=white, inner sep=1pt] at (1.75,-0.48) {extreme points / BFS};
 \end{tikzpicture}
 \caption{LP 基本定理的几何图像：线性目标的等值超平面平移到可行多胞体边界时，可以在某个极点达到最优。标准型下这些极点与 BFS 等价；示意图根据 Luenberger--Ye 与 NW06 的 LP 几何解释绘制 \cite{luenberger_ye_2008,nocedal_wright_2006}。}
 \label{fig:lp-extreme-point-bfs}

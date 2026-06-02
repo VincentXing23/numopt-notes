@@ -275,17 +275,19 @@ c_i(x^\ast)\ge0,\ i\in\mathcal{I},\\[1mm]
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.9]
-  \fill[blue!8] (-2.4,0) rectangle (2.4,1.35);
-  \draw[thick] (-2.4,0) -- (2.4,0) node[right] {\(\partial\Omega\)};
-  \fill (0,0) circle (1.4pt) node[below left] {\(x^\ast\)};
-  \draw[->, thick, blue!70!black] (0,0) -- (1.55,0) node[below] {切向};
-  \draw[->, thick, blue!70!black] (0,0) -- (-0.9,0.8) node[left] {\(T_\Omega(x^\ast)\)};
-  \draw[->, very thick, red!70!black] (0,0) -- (0,-1.05)
-    node[below] {\(N_\Omega(x^\ast)\)};
-  \draw[->, thick, red!50!black] (0.65,0.95) -- (0.08,0.12)
-    node[midway,right] {\(\grad f(x^\ast)\)};
-  \node at (1.45,0.95) {可行侧};
+\begin{tikzpicture}[>=Stealth, scale=0.9, every node/.style={font=\small}]
+  \fill[blue!8] (-2.65,0) rectangle (2.65,1.45);
+  \draw[thick] (-2.65,0) -- (2.65,0) node[right=2pt] {\(\partial\Omega\)};
+  \node[blue!60!black] at (1.75,1.05) {\(\Omega\)};
+  \coordinate (xs) at (0,0);
+  \fill (xs) circle (1.4pt) node[below left=2pt] {\(x^\ast\)};
+  \draw[->, thick, blue!70!black] (xs) -- (1.65,0)
+    node[below=3pt] {\(T_\Omega\)};
+  \draw[->, thick, blue!70!black] (xs) -- (-1.05,0.86);
+  \draw[->, very thick, red!70!black] (xs) -- (0,-1.18)
+    node[below=2pt] {\(N_\Omega\)};
+  \draw[->, thick, red!50!black] (0.72,1.05) -- (0.12,0.16)
+    node[midway, right=3pt] {\(\nabla f^\ast\)};
 \end{tikzpicture}
 \caption{切锥与法锥的极性关系示意。按本讲约定 \(c_i(x)\ge0\)，若可行侧在边界上方，则法锥作为切锥的极锥指向下方；KKT 一阶必要条件写成 \(-\grad f(x^\ast)\in N_\Omega(x^\ast)\)。示意图根据 NW06 Chapter 12 的约束几何绘制 \cite{nocedal_wright_2006}。}
 \label{fig:tangent-normal-cones}

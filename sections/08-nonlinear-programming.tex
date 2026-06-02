@@ -824,18 +824,18 @@ LICQ 与严格互补给出扰动 KKT 映射关于 \((x,s,y,z)\) 的 Jacobian 非
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.9]
-  \draw[->] (-0.15,0) -- (4.2,0) node[right] {\(s\)};
-  \draw[->] (0,-0.15) -- (0,3.1) node[above] {\(z\)};
+\begin{tikzpicture}[>=Stealth, scale=0.9, every node/.style={font=\small}]
+  \draw[->] (-0.15,0) -- (4.25,0) node[right] {\(s_i\)};
+  \draw[->] (0,-0.15) -- (0,3.2) node[above] {\(z_i\)};
   \draw[thick, blue!65!black] plot[smooth] coordinates
     {(0.35,2.55) (0.55,1.82) (0.85,1.18) (1.25,0.78) (1.85,0.48) (2.75,0.32)};
-  \foreach \x/\y/\lbl in {0.55/1.82/{\(\tau_1\)},1.25/0.78/{\(\tau_2\)},2.75/0.32/{\(\tau_3\)}} {
-    \fill (\x,\y) circle (1.3pt) node[above right] {\lbl};
-  }
-  \node at (2.55,1.55) {\(s_i z_i=\tau\)};
-  \node[below left] at (0,0) {KKT 极限};
-  \draw[->, red!70!black] (0.9,2.65) -- (1.55,1.65)
-    node[midway,right] {\(\tau\downarrow0\)};
+  \fill (0.55,1.82) circle (1.3pt) node[above right=2pt] {\(\tau_1\)};
+  \fill (1.25,0.78) circle (1.3pt) node[above right=2pt] {\(\tau_2\)};
+  \fill (2.75,0.32) circle (1.3pt) node[below right=2pt] {\(\tau_3\)};
+  \node[blue!65!black, fill=white, inner sep=1pt] at (2.55,1.45) {\(s_i z_i=\tau\)};
+  \node[below left=2pt] at (0,0) {KKT};
+  \draw[->, red!70!black, thick] (0.82,2.62) -- (1.42,1.55);
+  \node[red!70!black, fill=white, inner sep=1pt] at (1.55,2.25) {\(\tau\downarrow0\)};
 \end{tikzpicture}
 \caption{内点法中心路径的互补性视角：每个互补对满足 \(s_i z_i=\tau\)，随着 barrier 参数趋于零，路径逼近满足互补松弛 \(s_i z_i=0\) 的 KKT 点。示意图根据 NW06 Chapter 19 的 primal-dual interior-point 解释绘制 \cite{nocedal_wright_2006}。}
 \label{fig:nlp-central-path}

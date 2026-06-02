@@ -93,19 +93,24 @@ Hessian 修正方法、特征值修正与单位矩阵修正、修正 Cholesky �
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.9]
-  \draw[gray!35] (0,0) ellipse (2.7 and 1.25);
-  \draw[gray!30] (0,0) ellipse (1.8 and 0.82);
-  \draw[gray!25] (0,0) ellipse (0.95 and 0.43);
-  \fill (0,0) circle (1.3pt) node[below left] {\(x^\ast\)};
-  \fill (-2.1,0.55) circle (1.3pt) node[left] {\(x_0\)};
-  \draw[->, very thick, blue!70!black] (-2.1,0.55) -- (-0.45,0.35)
-    node[midway,above] {\(p_0\)};
-  \draw[->, very thick, teal!70!black] (-0.45,0.35) -- (0.1,-0.05)
-    node[midway,right] {\(p_1\)};
-  \draw[->, red!70!black] (-0.45,0.35) -- (0.75,0.9)
-    node[right] {\(\nabla\phi\)};
-  \node at (1.7,-1.05) {\(p_i^\top A p_j=0\)};
+\begin{tikzpicture}[>=Stealth, scale=0.9, every node/.style={font=\small}]
+  \draw[gray!35, line width=0.5pt] (0,0) ellipse (2.8 and 1.25);
+  \draw[gray!30, line width=0.5pt] (0,0) ellipse (1.86 and 0.83);
+  \draw[gray!25, line width=0.5pt] (0,0) ellipse (0.96 and 0.43);
+  \coordinate (xs) at (0,0);
+  \coordinate (x0) at (-2.15,0.56);
+  \coordinate (x1) at (-0.48,0.34);
+  \coordinate (x2) at (0.10,-0.05);
+  \fill (xs) circle (1.4pt) node[below left=2pt] {\(x^\ast\)};
+  \fill (x0) circle (1.4pt) node[left=2pt] {\(x_0\)};
+  \fill (x1) circle (1.2pt) node[above=2pt] {\(x_1\)};
+  \draw[->, very thick, blue!70!black] (x0) -- (x1)
+    node[midway, above=4pt] {\(p_0\)};
+  \draw[->, very thick, teal!70!black] (x1) -- (x2)
+    node[midway, right=4pt] {\(p_1\)};
+  \draw[->, red!70!black, thick] (x1) -- (0.76,0.88)
+    node[above right=1pt] {\(\nabla\phi(x_1)\)};
+  \node[fill=white, inner sep=1pt] at (1.72,-1.02) {\(p_i^\top A p_j=0\)};
 \end{tikzpicture}
 \caption{线性 CG 的几何图像：二次目标的等值线是椭圆，方向在 \(A\)-内积下共轭，而不是通常欧氏正交。精确线搜索使每一步在当前 Krylov 仿射子空间上达到极小；示意图根据 NW06 Chapter 5 绘制 \cite{nocedal_wright_2006}。}
 \label{fig:cg-conjugate-directions}

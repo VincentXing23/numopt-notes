@@ -598,16 +598,19 @@ Boyd--Vandenberghe 的常用表述：对凸问题，若非仿射不等式约束�
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[xscale=1.0,yscale=0.9]
-  \draw[->] (0,0) -- (7.0,0) node[right] {objective value};
-  \draw[very thick, blue!65!black] (1.1,0.18) -- (1.1,-0.18) node[below] {\(g(\lambda,\omega)\)};
-  \draw[very thick, black] (3.9,0.18) -- (3.9,-0.18) node[below] {\(f_\ast\)};
-  \draw[very thick, red!80!black] (5.9,0.18) -- (5.9,-0.18) node[below] {\(f(x)\)};
-  \draw[decorate,decoration={brace,amplitude=5pt},thick] (1.1,0.65) -- (5.9,0.65)
-    node[midway,above=7pt] {\(f(x)-g(\lambda,\omega)\): computable certificate};
-  \draw[decorate,decoration={brace,mirror,amplitude=5pt},thick] (3.9,-0.75) -- (5.9,-0.75)
-    node[midway,below=7pt] {\(f(x)-f_\ast\): true error};
-  \node[align=center] at (3.45,1.55) {weak duality gives\\ \(g(\lambda,\omega)\le f_\ast\le f(x)\)};
+\begin{tikzpicture}[>=Stealth, xscale=1.0, yscale=0.9, every node/.style={font=\small}]
+  \draw[->] (0,0) -- (7.2,0) node[right] {\(f\)-value};
+  \draw[very thick, blue!65!black] (1.1,0.20) -- (1.1,-0.20);
+  \draw[very thick, black] (3.9,0.20) -- (3.9,-0.20);
+  \draw[very thick, red!80!black] (5.9,0.20) -- (5.9,-0.20);
+  \node[below=4pt, blue!65!black] at (1.1,-0.20) {\(g\)};
+  \node[below=4pt] at (3.9,-0.20) {\(f_\ast\)};
+  \node[below=4pt, red!80!black] at (5.9,-0.20) {\(f(x)\)};
+  \draw[decorate, decoration={brace, amplitude=5pt}, thick] (1.1,0.62) -- (5.9,0.62)
+    node[midway, above=7pt] {\(f(x)-g\)};
+  \draw[decorate, decoration={brace, mirror, amplitude=5pt}, thick] (3.9,-0.72) -- (5.9,-0.72)
+    node[midway, below=7pt] {\(f(x)-f_\ast\)};
+  \node[fill=white, inner sep=1pt] at (3.45,1.45) {\(g\le f_\ast\le f(x)\)};
 \end{tikzpicture}
 \caption{对偶间隙证书：若 \(x\) 原始可行、\((\lambda,\omega)\) 对偶可行，则可计算量 \(f(x)-g(\lambda,\omega)\) 总是上界控制真实次优性 \(f(x)-f_\ast\)。}
 \label{fig:duality-gap-certificate}

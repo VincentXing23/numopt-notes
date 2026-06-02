@@ -296,13 +296,13 @@
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.9]
+\begin{tikzpicture}[>=Stealth, scale=0.9, every node/.style={font=\small}]
   \draw[gray!50] (0,0) circle (1.35);
-  \fill (0,0) circle (1.4pt) node[below left] {\(x\)};
+  \fill (0,0) circle (1.4pt) node[below left=2pt] {\(x\)};
   \foreach \p in {(0.8,0.75),(-0.75,0.45),(0.25,-1.0),(-0.95,-0.55),(1.1,-0.2)} {
     \fill[blue!70!black] \p circle (1.2pt);
   }
-  \node at (0,-1.65) {\(x+\epsilon\mathbb{B}\)};
+  \node at (0,-1.68) {\(x+\epsilon\mathbb B\)};
   \begin{scope}[xshift=5.0cm]
     \draw[->] (-1.6,0) -- (1.8,0) node[right] {\(g_1\)};
     \draw[->] (0,-1.4) -- (0,1.6) node[above] {\(g_2\)};
@@ -313,9 +313,10 @@
     \fill[green!12] (A)--(B)--(C)--(D)--cycle;
     \draw[thick, green!45!black] (A)--(B)--(C)--(D)--cycle;
     \foreach \P in {A,B,C,D} \fill[green!45!black] (\P) circle (1.2pt);
-    \fill[red!70!black] (0.12,0.02) circle (1.3pt) node[below right] {\(g_k\)};
+    \node[green!45!black, fill=white, inner sep=1pt] at (0.45,1.35) {\(G_{\epsilon,m}\)};
+    \fill[red!70!black] (0.12,0.02) circle (1.3pt) node[below right=2pt] {\(\bar g\)};
     \draw[->, red!70!black, thick] (0.12,0.02) -- (-0.65,-0.12)
-      node[left] {\(d_k\)};
+      node[left=2pt] {\(d_k\)};
   \end{scope}
 \end{tikzpicture}
 \caption{梯度采样的两层几何：在 \(x+\epsilon\mathbb{B}\) 中采样可微点，在梯度空间取采样梯度凸包 \(G_{\epsilon,m}(x)\)，再用离原点最近的点构造方向。示意图根据 Burke--Lewis--Overton 梯度采样框架绘制 \cite{burke_lewis_overton_2005}。}

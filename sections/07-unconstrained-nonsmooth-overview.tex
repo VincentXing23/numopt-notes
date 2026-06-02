@@ -424,7 +424,7 @@ KKT 条件可写为
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.85]
+\begin{tikzpicture}[>=Stealth, scale=0.86, every node/.style={font=\small}]
   \coordinate (A) at (-1.9,-0.4);
   \coordinate (B) at (1.8,-0.4);
   \coordinate (C) at (1.35,1.7);
@@ -432,15 +432,17 @@ KKT 条件可写为
   \coordinate (E) at (-2.25,0.85);
   \fill[orange!10] (A)--(B)--(C)--(D)--(E)--cycle;
   \draw[thick] (A)--(B)--(C)--(D)--(E)--cycle;
-  \fill (-1.15,0.05) circle (1.4pt) node[below left] {\(x_k\)};
-  \draw[->, very thick, blue!70!black] (-1.15,0.05) -- (1.65,1.35)
-    node[midway,above] {\(p_k\)};
-  \fill (0.74,0.93) circle (1.4pt) node[below right] {\(x_k+\alpha_k p_k\)};
-  \draw[dashed, red!70!black] (0.74,0.93) -- (1.8,1.18)
-    node[right] {阻挡约束};
-  \draw[->, red!70!black] (0.95,0.55) -- (0.58,1.02)
-    node[left] {\(a_i\)};
-  \node at (-1.0,1.85) {当前工作集边界};
+  \coordinate (xk) at (-1.15,0.05);
+  \coordinate (xb) at (0.74,0.93);
+  \fill (xk) circle (1.4pt) node[below left=2pt] {\(x_k\)};
+  \draw[->, very thick, blue!70!black] (xk) -- (1.50,1.28);
+  \node[blue!70!black, fill=white, inner sep=1pt] at (-0.03,0.76) {\(p_k\)};
+  \fill (xb) circle (1.4pt) node[below=5pt] {\(x_{k+1}\)};
+  \draw[dashed, red!70!black, thick] (0.70,0.92) -- (1.80,1.18);
+  \node[red!70!black, fill=white, inner sep=1pt] at (1.72,1.45) {\(a_i^\top x=b_i\)};
+  \draw[->, red!70!black] (0.92,0.55) -- (0.60,0.96);
+  \node[red!70!black, fill=white, inner sep=1pt] at (0.46,1.12) {\(a_i\)};
+  \node[fill=white, inner sep=1pt] at (-1.15,1.78) {\(\mathcal W_k\)};
 \end{tikzpicture}
 \caption{QP 主动集法中的 blocking constraint：沿工作集子问题方向前进时，最大可行步长由第一个将变为活动的不等式决定。该约束进入下一轮工作集；示意图根据 NW06 Chapter 16 主动集法几何解释绘制 \cite{nocedal_wright_2006}。}
 \label{fig:qp-active-set-blocking}

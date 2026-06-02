@@ -148,17 +148,16 @@ proximal Newton 和 proximal quasi-Newton 扩展。PPT 中若干 proper、凸性
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[xscale=0.9,yscale=0.9]
-  \draw[->] (-3.2,0) -- (3.2,0) node[right] {\(x\)};
-  \draw[->] (0,-2.2) -- (0,2.2) node[above] {\(\operatorname{prox}_{\lambda|\cdot|}(x)\)};
-  \draw[dashed, gray] (-1,0) -- (-1,-0.08) node[below] {\(-\lambda\)};
-  \draw[dashed, gray] (1,0) -- (1,-0.08) node[below] {\(\lambda\)};
-  \draw[very thick, blue!70!black] (-3,-2) -- (-1,0);
-  \draw[very thick, blue!70!black] (-1,0) -- (1,0);
-  \draw[very thick, blue!70!black] (1,0) -- (3,2);
-  \node[above left] at (-2.5,-1.5) {\(x+\lambda\)};
-  \node[below right] at (2.2,1.25) {\(x-\lambda\)};
-  \node[above] at (0,0) {阈值区间};
+\begin{tikzpicture}[>=Stealth, xscale=0.9, yscale=0.9, every node/.style={font=\small}]
+  \draw[->] (-3.35,0) -- (3.35,0) node[right] {\(x\)};
+  \draw[->] (0,-2.25) -- (0,2.35) node[above] {\(S_\lambda(x)\)};
+  \draw[dashed, gray] (-1,0.18) -- (-1,-0.18) node[below=2pt] {\(-\lambda\)};
+  \draw[dashed, gray] (1,0.18) -- (1,-0.18) node[below=2pt] {\(\lambda\)};
+  \draw[very thick, blue!70!black] (-3,-2) -- (-1,0) -- (1,0) -- (3,2);
+  \node[blue!70!black, fill=white, inner sep=1pt] at (-2.45,-1.15) {\(x+\lambda\)};
+  \node[blue!70!black, fill=white, inner sep=1pt] at (2.45,1.15) {\(x-\lambda\)};
+  \draw[decorate, decoration={brace, amplitude=4pt}, thick] (-1,0.42) -- (1,0.42)
+    node[midway, above=5pt] {\(|x|\le\lambda\)};
 \end{tikzpicture}
 \caption{软阈值曲线：\(|x|\le\lambda\) 时近端点为零，超过阈值后按斜率 \(1\) 收缩。示意图根据 Beck Chapter 6 的近端映射例子绘制 \cite{beck_2017}。}
 \label{fig:soft-thresholding}
@@ -417,18 +416,21 @@ Weierstrass 定理至少存在一个极小点。又由于二次项是 \(1\)-强�
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.9]
-  \fill (0,0) circle (1.4pt) node[below left] {\(x\)};
-  \draw[->, thick, blue!70!black] (0,0) -- (1.65,0.75)
-    node[above] {\(-\mu\grad f(x)\)};
-  \fill (1.65,0.75) circle (1.2pt) node[above right] {\(x-\mu\grad f(x)\)};
-  \draw[rounded corners, thick, gray!65] (1.05,-0.35) rectangle (3.35,1.35);
-  \node[gray!70!black] at (2.95,1.08) {\(\operatorname{prox}_{\mu g}\)};
-  \fill[red!70!black] (2.35,0.22) circle (1.4pt) node[below right] {\(T_\mu(x)\)};
-  \draw[->, very thick, red!70!black] (0,0) -- (2.35,0.22)
-    node[midway,below] {\(p_\mu(x)\)};
-  \draw[->, dashed, purple!70!black] (2.35,0.22) -- (0.8,0.07)
-    node[midway,above] {\(G_\mu(x)\)};
+\begin{tikzpicture}[>=Stealth, scale=0.9, every node/.style={font=\small}]
+  \coordinate (x) at (0,0);
+  \coordinate (y) at (2.20,1.05);
+  \coordinate (t) at (4.15,0.20);
+  \fill (x) circle (1.4pt) node[below left=2pt] {\(x\)};
+  \fill[blue!70!black] (y) circle (1.3pt) node[above=3pt] {\(y=x-\mu\nabla f(x)\)};
+  \fill[red!70!black] (t) circle (1.4pt) node[below right=2pt] {\(T_\mu(x)\)};
+  \draw[->, thick, blue!70!black] (x) -- (y)
+    node[midway, above left=2pt] {\(-\mu\nabla f(x)\)};
+  \draw[->, thick, gray!70!black] (y) -- (t)
+    node[midway, above right=1pt] {\(\operatorname{prox}_{\mu g}\)};
+  \draw[->, very thick, red!70!black] (x) -- (t)
+    node[midway, below=4pt] {\(p_\mu\)};
+  \draw[->, dashed, purple!70!black, thick] ($(t)+(0,-0.18)$) -- ($(t)+(-1.35,-0.48)$)
+    node[midway, below=2pt] {\(G_\mu\)};
 \end{tikzpicture}
 \caption{近端梯度一步更新的几何：先做光滑项的显式梯度步，再对 \(\mu g\) 做近端修正。\(p_\mu(x)=T_\mu(x)-x\) 是实际步，\(G_\mu(x)=(x-T_\mu(x))/\mu\) 是复合问题中的驻性度量。示意图根据 Beck Chapter 10 绘制 \cite{beck_2017}。}
 \label{fig:prox-gradient-mapping-step}

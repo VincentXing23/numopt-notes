@@ -73,18 +73,20 @@ Q/R 收敛速度、微分运算法则、向量梯度与 Hessian、矩阵函数�
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[scale=0.95]
-  \draw[gray!35] (0,0) ellipse (2.4 and 1.1);
-  \draw[gray!28] (0,0) ellipse (1.55 and 0.7);
-  \fill (0,0) circle (1.3pt) node[below left] {\(x_k\)};
-  \draw[->, very thick, red!70!black] (0,0) -- (1.15,0.72)
-    node[right] {\(\grad f(x_k)\)};
-  \draw[->, very thick, blue!70!black] (0,0) -- (-1.25,-0.78)
-    node[left] {\(-\grad f(x_k)\)};
-  \draw[->, thick, blue!50!black] (0,0) -- (-1.55,-0.18)
-    node[below] {\(p\)};
-  \draw (-0.72,-0.46) arc[start angle=213,end angle=187,radius=0.85];
-  \node at (-0.9,-0.16) {\(\theta_k<90^\circ\)};
+\begin{tikzpicture}[>=Stealth, scale=0.95, every node/.style={font=\small}]
+  \draw[gray!35, line width=0.5pt] (0,0) ellipse (2.55 and 1.15);
+  \draw[gray!28, line width=0.5pt] (0,0) ellipse (1.65 and 0.74);
+  \draw[gray!22, line width=0.5pt] (0,0) ellipse (0.82 and 0.37);
+  \coordinate (xk) at (0,0);
+  \fill (xk) circle (1.4pt) node[below left=2pt] {\(x_k\)};
+  \draw[->, very thick, red!70!black] (xk) -- (1.25,0.72)
+    node[above right=1pt] {\(\nabla f_k\)};
+  \draw[->, very thick, blue!70!black] (xk) -- (-1.25,-0.72)
+    node[below left=1pt] {\(-\nabla f_k\)};
+  \draw[->, thick, blue!45!black] (xk) -- (-1.78,-0.16)
+    node[below=4pt] {\(p\)};
+  \draw[thin] (-0.72,-0.41) arc[start angle=210,end angle=185,radius=0.78];
+  \node[fill=white, inner sep=1pt] at (-1.03,-0.28) {\(\theta<90^\circ\)};
 \end{tikzpicture}
 \caption{下降方向的等高线示意：只要 \(p^\top\grad f(x_k)<0\)，沿足够小正步长移动就进入更低等高线。示意图根据 NW06 Chapter 2 的一阶几何解释绘制 \cite{nocedal_wright_2006}。}
 \label{fig:descent-direction-geometry}

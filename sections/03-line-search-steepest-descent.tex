@@ -121,17 +121,19 @@ Armijo 条件保证足够下降，Wolfe 曲率条件则防止接受过小的步�
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[xscale=1.05,yscale=0.8]
-  \draw[->] (-0.15,0) -- (4.8,0) node[right] {\(\alpha\)};
-  \draw[->] (0,-0.15) -- (0,3.4) node[above] {\(h(\alpha)\)};
+\begin{tikzpicture}[>=Stealth, xscale=1.05, yscale=0.82, every node/.style={font=\small}]
+  \draw[->] (-0.15,0) -- (5.05,0) node[right] {\(\alpha\)};
+  \draw[->] (0,-0.15) -- (0,3.55) node[above] {\(h\)};
   \draw[thick, blue!70!black] plot[smooth] coordinates
-    {(0,2.7) (0.55,1.72) (1.25,1.05) (2.0,0.88) (2.85,1.18) (3.8,2.12)};
-  \draw[dashed, red!70!black] (0,2.7) -- (4.35,0.52)
-    node[pos=0.78,below] {Armijo 右端};
-  \draw[dotted] (1.25,0) -- (1.25,1.05);
-  \fill (1.25,1.05) circle (1.3pt) node[below right] {可接受};
-  \node[left] at (0,2.7) {\(h(0)\)};
-  \draw[->, gray!70] (0,2.7) -- (0.9,1.1) node[midway,left] {\(h'(0)<0\)};
+    {(0,2.75) (0.55,1.76) (1.25,1.03) (2.05,0.88) (2.95,1.20) (3.9,2.10)};
+  \draw[dashed, red!70!black] (0,2.75) -- (4.55,0.48);
+  \node[red!70!black, fill=white, inner sep=1pt] at (3.35,0.92) {Armijo};
+  \draw[densely dotted] (1.25,0) -- (1.25,1.03);
+  \fill (1.25,1.03) circle (1.4pt);
+  \node[below=2pt] at (1.25,0) {\(\alpha_k\)};
+  \node[left=2pt] at (0,2.75) {\(h(0)\)};
+  \draw[->, gray!70] (0,2.75) -- (0.82,1.30);
+  \node[gray!70!black, fill=white, inner sep=1pt] at (0.72,2.05) {\(h'(0)<0\)};
 \end{tikzpicture}
 \caption{一维线搜索示意：Armijo 线给出足够下降的上界，Wolfe 曲率条件进一步避免选择过小步长。示意图根据 NW06 Chapter 3 的线搜索条件绘制 \cite{nocedal_wright_2006}。}
 \label{fig:armijo-wolfe-line-search}
