@@ -1,0 +1,1039 @@
+\section[Lecture 6: 线性规划]{Lecture 6: 线性规划、单纯形法与内点法}
+
+\begin{Remark}{来源与参考文献}{}
+本讲的定义、算法、定理陈述和主要公式以 PPT \texttt{2026\_03\_2\_Slides\_Grad\_NumOpt} 为准；证明细节和补充说明参考教材。线性规划几何、基本可行解和单纯形法主要参考 Luenberger--Ye
+\cite[Ch.~2--3]{luenberger_ye_2008} 与 NW06 Chapter 13
+\cite{nocedal_wright_2006}；原始--对偶内点法、中心路径、长步路径跟踪和 Mehrotra 型预测--校正方法主要参考 NW06 Chapter 14。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_03\_2} 的主要内容：LP 标准型、自由变量和松弛变量转换、
+超平面、半空间、凸性、极点、多面体/多胞体术语校正、标准型可行集、基本解和基本可行解、
+BFS 与极点等价、线性规划基本定理、单纯形约化成本、进入/离开变量、比值检验、退化、循环和
+Bland 规则、单纯形复杂度现象、原始--对偶 KKT 条件、KKT 方程的 Newton 系统、中心路径、
+对数障碍解释、对偶度量、长步邻域、长步路径跟踪复杂度、实用正初始点构造、Mehrotra 型
+预测--校正方法、fraction-to-the-boundary 步长，以及内点法 Newton 系统的正规方程化简。
+\end{Remark}
+
+\subsection{线性规划标准型}
+
+\begin{Definition}{线性规划标准型}{}
+本讲采用的线性规划（linear programming, LP）标准型为
+\[
+\begin{aligned}
+  \min_{x\in\R^n}\quad & c^\top x\\
+  \text{s.t.}\quad & Ax=b,\qquad x\ge0,
+\end{aligned}
+\]
+其中 \(A\in\R^{m\times n}\)。通常假设 \(A\) 满行秩，即
+\[
+  \operatorname{rank}(A)=m.
+\]
+若 \(A\) 行不满秩，则等式约束中存在冗余行，通常先通过线性代数预处理删去冗余约束或判断不可行。
+\end{Definition}
+
+一般形式的线性规划可以化成标准型。例如
+\[
+  \min c^\top x,\qquad
+  Ax\le b,\qquad
+  Bx=f
+\]
+中，先为不等式加入松弛变量 \(z\ge0\)：
+\[
+  Ax+z=b.
+\]
+若 \(x\) 是自由变量，则拆成两个非负变量
+\[
+  x=x^+-x^-,
+  \qquad
+  x^+\ge0,\quad x^-\ge0.
+\]
+于是得到
+\[
+\begin{gathered}
+  \min
+  \begin{bmatrix}c\\-c\\0\end{bmatrix}^{\top}
+  \begin{bmatrix}x^+\\x^-\\z\end{bmatrix}\\
+  \text{s.t.}\quad
+  \begin{bmatrix}A&-A&I\end{bmatrix}
+  \begin{bmatrix}x^+\\x^-\\z\end{bmatrix}=b,\qquad
+  \begin{bmatrix}B&-B&0\end{bmatrix}
+  \begin{bmatrix}x^+\\x^-\\z\end{bmatrix}=f,\\
+  \begin{bmatrix}x^+\\x^-\\z\end{bmatrix}\ge0.
+\end{gathered}
+\]
+因此，标准型不是限制，而是统一分析和算法描述的方便形式。
+
+\subsection{几何基础}
+
+\begin{Definition}{超平面}{}
+设 \(c\ne0\)、\(\gamma\in\R\)。集合
+\[
+  H(\gamma,c)=\{x\in\R^n:\ c^\top x=\gamma\}
+\]
+称为一个超平面（hyperplane）。
+\end{Definition}
+
+\begin{Example}{平行超平面族}{}
+固定 \(c\ne0\) 时，\(\{H(\gamma,c):\gamma\in\R\}\) 是一族互相平行的超平面。若 \(\hat{x}\) 满足
+\[
+  c^\top\hat{x}=\gamma,
+\]
+则
+\[
+  H(\gamma,c)=\hat{x}+H(0,c).
+\]
+一个方便选择是
+\[
+  \hat{x}=\frac{\gamma}{c^\top c}c.
+\]
+沿 \(c\) 的方向移动会增大 \(\gamma\)。对半空间 \(H^-(\gamma,c)\)，向量 \(c\) 指向半空间外侧。
+\end{Example}
+
+\begin{Definition}{半空间}{}
+设 \(c\ne0\)、\(\gamma\in\R\)。集合
+\[
+  H^-(\gamma,c)=\{x\in\R^n:\ c^\top x\le\gamma\}
+\]
+称为由该超平面确定的闭半空间（closed halfspace）。
+\end{Definition}
+
+\begin{Definition}{极点}{}
+若 \(\mathcal{S}\) 是凸集，点 \(x\in\mathcal{S}\) 称为极点（extreme point），如果不存在两个不同点 \(x_1,x_2\in\mathcal{S}\) 和 \(0<\alpha<1\)，使得
+\[
+  x=\alpha x_1+(1-\alpha)x_2.
+\]
+\end{Definition}
+
+\begin{Lemma}{超平面和半空间的凸性}{}
+超平面和闭半空间都是凸集。因此标准型 LP 的可行集
+\[
+  \mathcal{F}=\{x:\ Ax=b,\ x\ge0\}
+\]
+是凸集。
+\end{Lemma}
+
+\begin{proof}
+若 \(x,y\in H(\gamma,c)\)，则对任意 \(\alpha\in[0,1]\)，
+\[
+  c^\top(\alpha x+(1-\alpha)y)
+  =
+  \alpha c^\top x+(1-\alpha)c^\top y
+  =
+  \gamma,
+\]
+故超平面凸。若 \(x,y\in H^-(\gamma,c)\)，则
+\[
+  c^\top(\alpha x+(1-\alpha)y)
+  \le
+  \alpha\gamma+(1-\alpha)\gamma
+  =
+  \gamma,
+\]
+故半空间凸。标准型可行集是若干超平面和坐标半空间的交，而凸集的交仍为凸集。
+\end{proof}
+
+\begin{Definition}{多面体与多胞体的术语}{}
+提取出的 PPT 中把“有限个闭半空间的交”称为 convex polytope，并把有界的非空 convex polytope 称为 convex polyhedron。标准术语通常相反：有限个半空间或超平面的交称为多面体（polyhedron），有界多面体称为多胞体（polytope）。为避免后续几何结论误读，本讲采用标准术语，并在需要时按 PPT 语境理解其有界性假设。
+\end{Definition}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.68\textwidth]{figures/textbooks/boyd-fig-2-11-polyhedron-halfspaces.jpg}
+\caption{多面体作为有限个半空间的交：阴影区域是五个闭半空间的交，箭头 \(a_i\) 表示对应边界超平面的外法向。该图与本讲采用的标准术语一致，即 polyhedron 是有限个半空间或超平面的交；有界多面体才称为 polytope。图源：Boyd--Vandenberghe Figure 2.11 \cite{boyd_convex_2004}，由本地教材转写稿配图整理。}
+\label{fig:boyd-polyhedron-halfspaces}
+\end{figure}
+
+在线性规划中，目标函数 \(c^\top x\) 的等值集正是一族平行超平面。约束 \(Ax=b\) 中每一行
+\[
+  a_i^\top x=b_i
+\]
+给出一个超平面，而 \(x\ge0\) 给出坐标半空间。单纯形法的几何图像就是：在可行多面体的极点之间移动，让目标超平面不断向下降方向平移。
+
+\begin{Theorem}{线性规划基本定理（几何形式）}{}
+若线性函数在非空多胞体 \(P\) 上达到有限最小值，则至少存在一个极点也是最优解。
+\end{Theorem}
+
+\begin{proof}
+多胞体可以写成有限个极点的凸包：
+\[
+  P=\operatorname{conv}\{v_1,\ldots,v_q\}.
+\]
+设 \(x^\ast\) 是最优解，则
+\[
+  x^\ast=\sum_{i=1}^q\alpha_i v_i,
+  \qquad
+  \alpha_i\ge0,\qquad
+  \sum_i\alpha_i=1.
+\]
+于是
+\[
+  c^\top x^\ast=\sum_{i=1}^q\alpha_i c^\top v_i.
+\]
+若所有满足 \(\alpha_i>0\) 的极点都严格大于 \(c^\top x^\ast\)，则右侧加权平均也会严格大于 \(c^\top x^\ast\)，矛盾。因此至少有一个极点 \(v_i\) 满足
+\[
+  c^\top v_i\le c^\top x^\ast.
+\]
+它也必为最优解。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85]
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (3.2,0.25);
+  \coordinate (C) at (3.7,1.85);
+  \coordinate (D) at (1.35,2.75);
+  \coordinate (E) at (-0.45,1.25);
+  \fill[green!10] (A)--(B)--(C)--(D)--(E)--cycle;
+  \draw[thick] (A)--(B)--(C)--(D)--(E)--cycle;
+  \foreach \P/\name in {A/\(v_1\),B/\(v_2\),C/\(v_3\),D/\(v_4\),E/\(v_5\)}
+    \fill (\P) circle (1.3pt) node[above right] {\name};
+  \draw[red!65!black, thick] (-0.2,2.8) -- (3.95,0.9);
+  \draw[red!40!black, dashed] (-0.35,2.15) -- (3.55,0.38);
+  \draw[->, red!70!black] (3.25,2.85) -- (2.45,1.15) node[midway,right] {\(-c\)};
+  \node at (1.75,-0.45) {极点/BFS};
+\end{tikzpicture}
+\caption{LP 基本定理的几何图像：线性目标的等值超平面平移到可行多胞体边界时，可以在某个极点达到最优。标准型下这些极点与 BFS 等价；示意图根据 Luenberger--Ye 与 NW06 的 LP 几何解释绘制 \cite{luenberger_ye_2008,nocedal_wright_2006}。}
+\label{fig:lp-extreme-point-bfs}
+\end{figure}
+
+\subsection{基本可行解}
+
+\begin{Definition}{标准型可行集}{}
+标准型 LP 的可行集记为
+\[
+  \mathcal{F}=\{x:\ Ax=b,\ x\ge0\}.
+\]
+由于它是有限个超平面与闭半空间的交，\(\mathcal{F}\) 是凸集。
+\end{Definition}
+
+\begin{Definition}{基本解}{}
+假设 \(\operatorname{rank}(A)=m\)。从 \(A\) 的列中选出 \(m\) 个线性无关列，记对应指标集为 \(\mathcal{B}\)，并写成
+\[
+  A=\begin{bmatrix}B&N\end{bmatrix},
+  \qquad
+  x=\begin{bmatrix}x_B\\x_N\end{bmatrix},
+  \qquad
+  c=\begin{bmatrix}c_B\\c_N\end{bmatrix},
+\]
+其中 \(B\in\R^{m\times m}\) 非奇异。对应的基本解（basic solution）定义为
+\[
+  x_N=0,\qquad x_B=B^{-1}b.
+\]
+\end{Definition}
+
+\begin{Definition}{基本可行解}{}
+若基本解进一步满足
+\[
+  x_B\ge0,
+\]
+则称它为基本可行解（basic feasible solution, BFS）。
+\end{Definition}
+
+等价地，存在置换矩阵 \(P\)，使得
+\[
+  AP^\top=[B\ N],
+  \qquad
+  Px=(x_B^\top,0)^\top.
+\]
+因此一个 BFS 至多有 \(m\) 个非零分量。若某个基本变量也等于零，则该 BFS 称为退化的。
+
+\begin{Theorem}{BFS 与极点等价}{}
+设
+\[
+  \mathcal{F}=\{x:\ Ax=b,\ x\ge0\},
+  \qquad
+  \operatorname{rank}(A)=m.
+\]
+则 \(x\in\mathcal{F}\) 是基本可行解，当且仅当它是 \(\mathcal{F}\) 的极点。
+\end{Theorem}
+
+\begin{proof}
+先设 \(x\) 是由基 \(B\) 给出的 BFS，即
+\[
+  x=(x_B,0),
+  \qquad
+  x_B=B^{-1}b\ge0.
+\]
+若
+\[
+  x=\alpha y+(1-\alpha)z,
+  \qquad
+  0<\alpha<1,
+\]
+其中 \(y,z\in\mathcal{F}\)，则非基分量满足
+\[
+  0=x_N=\alpha y_N+(1-\alpha)z_N.
+\]
+由于 \(y_N,z_N\ge0\)，只能有
+\[
+  y_N=z_N=0.
+\]
+可行性进一步给出
+\[
+  By_B=b,\qquad Bz_B=b.
+\]
+由 \(B\) 非奇异可得
+\[
+  y_B=z_B=B^{-1}b=x_B.
+\]
+所以 \(y=z=x\)，即 \(x\) 是极点。
+
+反过来，设 \(x\in\mathcal{F}\) 不是 BFS。记正支撑为
+\[
+  \mathcal{P}=\{i:\ x_i>0\}.
+\]
+若 \(\{A_i:\ i\in\mathcal{P}\}\) 线性无关，则可以把这些列补成 \(A\) 的一组基，从而 \(x\) 会是一个 BFS，矛盾。因此这些列线性相关，存在非零向量 \(d\)，只在 \(\mathcal{P}\) 上有支撑，并满足
+\[
+  Ad=0.
+\]
+取足够小的 \(\epsilon>0\)，由于 \(d\) 在零分量位置为零，且正支撑位置的 \(x_i>0\)，可保证
+\[
+  x+\epsilon d\ge0,
+  \qquad
+  x-\epsilon d\ge0.
+\]
+又因为
+\[
+  A(x\pm\epsilon d)=b,
+\]
+所以 \(x+\epsilon d\) 和 \(x-\epsilon d\) 都可行，并且
+\[
+  x=\frac12(x+\epsilon d)+\frac12(x-\epsilon d)
+\]
+是两个不同可行点的非平凡凸组合。故 \(x\) 不是极点。逆否命题表明极点必为 BFS。
+\end{proof}
+
+\begin{Theorem}{线性规划基本定理：BFS 形式}{}
+对标准型线性规划，若可行域非空，则存在基本可行解。若最优解存在且最优值有限，则存在一个基本可行解是最优解。
+\end{Theorem}
+
+\begin{proof}
+证明思路与上一条定理相同。若可行点 \(x\) 的正支撑列线性相关，就可以沿 \(Ad=0\) 的方向正负扰动，保持可行性，并减少至少一个正分量的个数。不断重复，最终得到一个正支撑列线性无关的可行点；把这些列补成基，即得到 BFS。
+
+若从某个最优解出发，在所有最优解中选取正分量个数最少的一个。若它不是 BFS，同样可以沿 \(Ad=0\) 的方向扰动。由于目标仍是线性的，沿该方向若目标一阶变化非零，则可向下降侧移动，矛盾；若目标一阶变化为零，则可保持最优并减少正分量个数，仍矛盾。因此这个最优解必须是 BFS。
+\end{proof}
+
+\subsection{单纯形法}
+
+单纯形法（simplex method）只在 BFS 之间移动。设当前 BFS 对应基 \(B\) 和非基 \(N\)，且
+\[
+  x_N=0,\qquad x_B=B^{-1}b.
+\]
+考虑把非基变量移动到某个非负值 \(x_N^+\ge0\)。由可行性
+\[
+  Bx_B^+ + Nx_N^+=b
+\]
+可得
+\[
+  x_B^+
+  =
+  B^{-1}b-B^{-1}Nx_N^+
+  =
+  x_B-B^{-1}Nx_N^+.
+\]
+目标函数变为
+\[
+\begin{aligned}
+  c^\top x^+
+  &=
+  c_B^\top x_B^+ + c_N^\top x_N^+\\
+  &=
+  c_B^\top x_B
+  +
+  \left(c_N^\top-c_B^\top B^{-1}N\right)x_N^+.
+\end{aligned}
+\]
+定义约化成本（reduced cost）
+\[
+  r=c_N-N^\top B^{-\top}c_B.
+\]
+于是
+\[
+  c^\top x^+=c^\top x+r^\top x_N^+.
+\]
+如果 \(r_i<0\)，让对应非基变量 \(x_{N,i}\) 增大就有希望降低目标。
+
+\begin{AlgorithmBox}{单纯形法的一次换基（PPT one step）}{}
+给定当前基 \(B\) 和非基 \(N\)：
+\begin{enumerate}
+  \item 求解
+  \[
+    Bx_B=b,\qquad B^\top z=c_B.
+  \]
+  \item 计算约化成本
+  \[
+    r=c_N-N^\top z.
+  \]
+  \item 若 \(r\ge0\)，停止；当前 BFS 已经最优。
+  \item 选择进入基的非基变量。例如取
+  \[
+    i\in\argmin_j r_j
+  \]
+  且 \(r_i<0\)。
+  \item 令进入变量 \(x_{N,i}=\alpha\)，求解
+  \[
+    Bw=Ne_i.
+  \]
+  此时
+  \[
+    x_B(\alpha)=x_B-\alpha w.
+  \]
+  \item 若 \(w\le0\)，则 \(\alpha\) 可以无限增大且目标沿 \(r_i<0\) 的方向下降，LP 无界。
+  \item 否则由比值检验（ratio test）选出离开基的变量：
+  \[
+    k\in\argmin_{j:w_j>0}\frac{(x_B)_j}{w_j}.
+  \]
+  \item 交换 \(B\) 中第 \(k\) 个基列与 \(N\) 中第 \(i\) 个非基列，得到新基。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Definition}{退化基与退化 LP}{}
+若基 \(\mathcal{B}\) 对应的 BFS 满足
+\[
+  x_i=0
+  \qquad\text{对某个 }i\in\mathcal{B},
+\]
+则称该基是退化的。若 LP 至少有一个退化基，则称该 LP 是退化的。
+\end{Definition}
+
+\begin{Theorem}{约化成本最优性检验}{}
+PPT Theorem 13 在有界且非退化情形下使用该检验；事实上，对标准型 LP，若当前基对应的 BFS 满足
+\[
+  r\ge0,
+\]
+则当前 BFS 是全局最优解。
+\end{Theorem}
+
+\begin{proof}
+任取可行点 \(x^+\)，按当前基和非基分解为 \((x_B^+,x_N^+)\)。由于 \(x^+\ge0\)，有
+\[
+  x_N^+\ge0.
+\]
+由前面的推导，
+\[
+  c^\top x^+
+  =
+  c^\top x+r^\top x_N^+.
+\]
+若 \(r\ge0\)，则
+\[
+  r^\top x_N^+\ge0,
+\]
+所以
+\[
+  c^\top x^+\ge c^\top x.
+\]
+因此当前 BFS 对所有可行点都不劣，是全局最优解。
+\end{proof}
+
+退化会带来两个技术问题。第一，比值检验得到的步长可能为
+\[
+  \alpha=0,
+\]
+于是换基后可行点没有移动，目标值也没有下降。第二，构造性例子中可能出现循环，即单纯形法回到以前访问过的基。
+
+\begin{Theorem}{非退化情形下单纯形法有限终止}{}
+若标准型 LP 非退化，且单纯形法没有判定无界，则每次 \(r_i<0\) 的换基都会严格降低目标值。因此算法不会重复访问同一个 BFS。由于可能的基只有有限个，算法有限步终止；终止时满足 \(r\ge0\)，从而得到最优 BFS。
+\end{Theorem}
+
+\begin{proof}
+在非退化情形下，所有基变量为正。因此若 \(w_j>0\)，比值
+\[
+  \frac{(x_B)_j}{w_j}
+\]
+为正，所选步长 \(\alpha>0\)。进入变量满足 \(r_i<0\)，沿该边移动时目标变化为
+\[
+  c^\top x(\alpha)-c^\top x=\alpha r_i<0.
+\]
+所以每一步目标严格下降，不可能回到已经访问过的 BFS。BFS 数目有限，因此算法有限步后停止。若未判定无界，则停止只能是因为 \(r\ge0\)，由约化成本最优性检验可知当前点最优。
+\end{proof}
+
+\begin{Remark}{Bland 规则与复杂度现象}{}
+退化时可能发生循环。Bland 规则可以避免循环：进入变量选所有 \(r_j<0\) 中下标最小者；若比值检验出现并列，则离开变量也选下标最小者。实践中，单纯形法常常只需约 \(2m\) 到 \(3m\) 次迭代，但最坏情况下可能访问指数多个极点。多项式复杂度的 LP 算法由内点法提供。
+\end{Remark}
+
+\subsection{原始--对偶 KKT 条件}
+
+标准型原始问题为
+\[
+  \min c^\top x,
+  \qquad
+  Ax=b,
+  \qquad
+  x\ge0.
+\]
+按照本课程的不等式符号约定，Lagrange 函数写为
+\[
+  \mathcal{L}(x,\lambda,s)
+  =
+  c^\top x-(Ax-b)^\top\lambda-x^\top s,
+\]
+其中 \(\lambda\in\R^m\) 是等式乘子，\(s\in\R^n\) 是非负性约束的乘子。驻点条件给出
+\[
+  c-A^\top\lambda-s=0,
+\]
+即
+\[
+  A^\top\lambda+s=c.
+\]
+因此对应的对偶可行条件为
+\[
+  A^\top\lambda+s=c,
+  \qquad
+  s\ge0.
+\]
+对偶目标为 \(b^\top\lambda\)。原始--对偶 KKT 条件为
+\[
+\begin{aligned}
+  A^\top\lambda+s&=c,\\
+  Ax&=b,\\
+  x_i s_i&=0,\qquad i=1,\ldots,n,\\
+  x&\ge0,\qquad s\ge0.
+\end{aligned}
+\]
+若 \(x\) 和 \((\lambda,s)\) 分别原始、对偶可行，则
+\[
+  c^\top x-b^\top\lambda
+  =
+  x^\top(c-A^\top\lambda)
+  =
+  x^\top s
+  \ge0.
+\]
+因此 \(x^\top s\) 是原始--对偶间隙。互补条件 \(x_i s_i=0\) 等价于间隙为零。
+
+令
+\[
+  X=\diag(x_1,\ldots,x_n),
+  \qquad
+  S=\diag(s_1,\ldots,s_n).
+\]
+KKT 方程可写成
+\[
+  F(x,\lambda,s)
+  =
+  \begin{bmatrix}
+    A^\top\lambda+s-c\\
+    Ax-b\\
+    XS\mathbf{1}
+  \end{bmatrix}
+  =
+  0,
+  \qquad
+  x,s\ge0.
+\]
+若忽略 \(x,s\ge0\)，非线性方程 \(F=0\) 可能有不满足非负性的代数解。因此内点法的关键是：用 Newton 类方法求解 KKT 方程，同时始终保持
+\[
+  x>0,\qquad s>0.
+\]
+
+Newton 方程为
+\[
+  \begin{bmatrix}
+    0&A^\top&I\\
+    A&0&0\\
+    S&0&X
+  \end{bmatrix}
+  \begin{bmatrix}
+    \Delta x\\ \Delta\lambda\\ \Delta s
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    -r^c\\ -r^b\\ -XS\mathbf{1}
+  \end{bmatrix},
+\]
+其中
+\[
+  r^c=A^\top\lambda+s-c,
+  \qquad
+  r^b=Ax-b.
+\]
+更新通常采用阻尼步长
+\[
+  (x^+,\lambda^+,s^+)
+  =
+  (x,\lambda,s)
+  +
+  \alpha(\Delta x,\Delta\lambda,\Delta s),
+\]
+其中 \(\alpha\) 要足够小以保持 \(x^+>0\)、\(s^+>0\)。若 \(\alpha\) 被迫很小，算法进展会慢；若 Newton 矩阵病态，方向本身也可能不可靠。
+
+\subsection{中心路径与路径跟踪}
+
+内点法不直接强制
+\[
+  XS\mathbf{1}=0,
+\]
+而是先求解扰动互补系统
+\[
+\begin{aligned}
+  A^\top\lambda+s&=c,\\
+  Ax&=b,\\
+  XS\mathbf{1}&=\tau\mathbf{1},\\
+  x&>0,\qquad s>0,
+\end{aligned}
+\]
+其中 \(\tau>0\)。当 \(\tau\downarrow0\) 时，这组方程逐渐逼近原始 KKT 条件。
+
+上述系统也可以由对数障碍问题导出：
+\[
+  \min_x\; c^\top x-\tau\sum_{i=1}^n\log x_i,
+  \qquad
+  Ax=b.
+\]
+其 Lagrange 函数为
+\[
+  c^\top x-\tau\sum_{i=1}^n\log x_i-(Ax-b)^\top\lambda.
+\]
+驻点条件是
+\[
+  A^\top\lambda+\tau X^{-1}\mathbf{1}=c.
+\]
+令
+\[
+  s=\tau X^{-1}\mathbf{1},
+\]
+就得到
+\[
+  A^\top\lambda+s=c,
+  \qquad
+  XS\mathbf{1}=\tau\mathbf{1}.
+\]
+在 \(A\) 满行秩且可行域满足标准假设时，对每个 \(\tau>0\)，障碍问题在正正交内有唯一解。
+
+\begin{Definition}{中心路径}{}
+中心路径（central path）定义为
+\[
+  \mathcal{C}
+  =
+  \{(x^{(\tau)},\lambda^{(\tau)},s^{(\tau)}):\tau>0\},
+\]
+其中 \((x^{(\tau)},\lambda^{(\tau)},s^{(\tau)})\) 满足
+\[
+\begin{aligned}
+  A^\top\lambda^{(\tau)}+s^{(\tau)}&=c,\\
+  Ax^{(\tau)}&=b,\\
+  X^{(\tau)}S^{(\tau)}\mathbf{1}&=\tau\mathbf{1},\\
+  x^{(\tau)}&>0,\qquad s^{(\tau)}>0.
+\end{aligned}
+\]
+若问题有原始--对偶解并满足通常正则性假设，则中心路径在 \(\tau\downarrow0\) 时趋向一个 LP 解。
+\end{Definition}
+
+定义对偶间隙尺度，也称对偶度量（duality measure）：
+\[
+  \mu=\frac{x^\top s}{n}.
+\]
+在原始和对偶都可行时，\(x^\top s\) 正是原始--对偶间隙，因此 \(\mu\to0\) 表示逐渐接近互补性。
+
+给定中心化参数 \(\sigma\in[0,1]\)，路径跟踪 Newton 系统写为
+\[
+  \begin{bmatrix}
+    0&A^\top&I\\
+    A&0&0\\
+    S&0&X
+  \end{bmatrix}
+  \begin{bmatrix}
+    \Delta x\\ \Delta\lambda\\ \Delta s
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    -r^c\\ -r^b\\ -XS\mathbf{1}+\sigma\mu\mathbf{1}
+  \end{bmatrix}.
+\]
+当 \(\sigma=0\) 时，该方向偏向快速降低互补性；当 \(\sigma\) 接近 \(1\) 时，该方向更强调回到中心路径附近。
+
+\begin{Definition}{长步邻域}{}
+严格原始--对偶可行集定义为
+\[
+  \mathcal{F}^0
+  =
+  \{(x,\lambda,s):\ Ax=b,\ A^\top\lambda+s=c,\ x>0,\ s>0\}.
+\]
+对 \(\gamma\in(0,1)\)，定义长步路径跟踪常用邻域
+\[
+  \mathcal{N}_{-\infty}(\gamma)
+  =
+  \{(x,\lambda,s)\in\mathcal{F}^0:
+  x_i s_i\ge\gamma\mu,\ i=1,\ldots,n\}.
+\]
+该邻域避免某些互补乘积 \(x_i s_i\) 过早接近零，从而保证可以取非平凡步长。
+\end{Definition}
+
+\begin{AlgorithmBox}{长步路径跟踪内点法}{}
+给定
+\[
+  (x_0,\lambda_0,s_0)\in\mathcal{N}_{-\infty}(\gamma),
+  \qquad
+  0<\sigma_{\min}\le\sigma_{\max}<1.
+\]
+对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 选择
+  \[
+    \sigma_k\in[\sigma_{\min},\sigma_{\max}],
+    \qquad
+    \mu_k=\frac{x_k^\top s_k}{n}.
+  \]
+  \item 求解
+  \[
+    \begin{bmatrix}
+      0&A^\top&I\\
+      A&0&0\\
+      S_k&0&X_k
+    \end{bmatrix}
+    \begin{bmatrix}
+      \Delta x_k\\ \Delta\lambda_k\\ \Delta s_k
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+      -r_k^c\\ -r_k^b\\ -X_kS_k\mathbf{1}+\sigma_k\mu_k\mathbf{1}
+    \end{bmatrix}.
+  \]
+  \item 选择最大的 \(\alpha_k\in[0,1]\)，使得
+  \[
+    (x_k,\lambda_k,s_k)
+    +
+    \alpha_k(\Delta x_k,\Delta\lambda_k,\Delta s_k)
+    \in
+    \mathcal{N}_{-\infty}(\gamma).
+  \]
+  \item 更新
+  \[
+    (x_{k+1},\lambda_{k+1},s_{k+1})
+    =
+    (x_k,\lambda_k,s_k)
+    +
+    \alpha_k(\Delta x_k,\Delta\lambda_k,\Delta s_k).
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Theorem}{长步路径跟踪复杂度}{}
+设 \(\{\mu_k\}\) 是上述长步路径跟踪方法生成的对偶度量序列。给定 \(\epsilon\in(0,1)\)，存在
+\[
+  K=O\bigl(n\log(1/\epsilon)\bigr),
+\]
+使得
+\[
+  \mu_k\le\epsilon\mu_0,
+  \qquad
+  k\ge K.
+\]
+\end{Theorem}
+
+\begin{proof}
+这里给出 NW06 证明的核心结构。若迭代点严格原始--对偶可行，则
+\[
+  r^b=0,
+  \qquad
+  r^c=0.
+\]
+Newton 方向满足
+\[
+  A\Delta x=0,
+  \qquad
+  A^\top\Delta\lambda+\Delta s=0,
+\]
+以及
+\[
+  S\Delta x+X\Delta s=-XS\mathbf{1}+\sigma\mu\mathbf{1}.
+\]
+由前两式可得
+\[
+  \Delta x^\top\Delta s=0.
+\]
+因此步长为 \(\alpha\) 时，
+\[
+\begin{aligned}
+  (x+\alpha\Delta x)^\top(s+\alpha\Delta s)
+  &=
+  x^\top s
+  +
+  \alpha(s^\top\Delta x+x^\top\Delta s)
+  +
+  \alpha^2\Delta x^\top\Delta s\\
+  &=
+  n\mu
+  +
+  \alpha\mathbf{1}^\top(S\Delta x+X\Delta s)\\
+  &=
+  n\mu+\alpha(-n\mu+\sigma n\mu)\\
+  &=
+  n\mu\bigl(1-\alpha(1-\sigma)\bigr).
+\end{aligned}
+\]
+所以
+\[
+  \mu^+=\mu\bigl(1-\alpha(1-\sigma)\bigr).
+\]
+
+长步分析的技术核心是证明：若当前点在
+\(\mathcal{N}_{-\infty}(\gamma)\) 中，且
+\(\sigma\in[\sigma_{\min},\sigma_{\max}]\)，则存在常数 \(\eta>0\)，使得可以取
+\[
+  \alpha\ge\frac{\eta}{n}
+\]
+并仍留在该邻域中。这个结论来自对各分量乘积
+\[
+  (x_i+\alpha\Delta x_i)(s_i+\alpha\Delta s_i)
+\]
+相对于新 \(\mu\) 的下界估计。于是
+\[
+  \mu_{k+1}
+  \le
+  \left(1-\frac{\eta(1-\sigma_{\max})}{n}\right)\mu_k.
+\]
+迭代 \(K\) 次后，
+\[
+  \mu_K
+  \le
+  \exp\left(
+    -\frac{\eta(1-\sigma_{\max})K}{n}
+  \right)\mu_0.
+\]
+取 \(K=O(n\log(1/\epsilon))\) 即得结论。完整邻域估计见 NW06 Theorem 14.4。
+\end{proof}
+
+\subsection{实用原始--对偶预测--校正方法}
+
+理论路径跟踪法通常要求严格可行初始点；实际代码更常使用不可行内点法，只要求
+\[
+  x_0>0,\qquad s_0>0.
+\]
+
+\begin{AlgorithmBox}{构造正初始点}{}
+先求最小范数解
+\[
+  \tilde{x}=A^\top(AA^\top)^{-1}b,
+  \qquad
+  \tilde{\lambda}=(AA^\top)^{-1}Ac,
+  \qquad
+  \tilde{s}=c-A^\top\tilde{\lambda}.
+\]
+其中 \(\tilde{x}\) 是 \(Ax=b\) 的最小范数解，而 \((\tilde{\lambda},\tilde{s})\) 给出满足
+\[
+  A^\top\lambda+s=c
+\]
+的最小范数松弛变量。
+
+然后平移到正正交内：
+\[
+  \delta_x=\max\left\{-\frac32\min_i\tilde{x}_i,0\right\},
+  \qquad
+  \delta_s=\max\left\{-\frac32\min_i\tilde{s}_i,0\right\},
+\]
+\[
+  \hat{x}=\tilde{x}+\delta_x\mathbf{1},
+  \qquad
+  \hat{s}=\tilde{s}+\delta_s\mathbf{1}.
+\]
+最后再做尺度平衡：
+\[
+  \hat{\delta}_x=
+  \frac{\hat{x}^\top\hat{s}}{2\mathbf{1}^\top\hat{s}},
+  \qquad
+  \hat{\delta}_s=
+  \frac{\hat{x}^\top\hat{s}}{2\mathbf{1}^\top\hat{x}},
+\]
+\[
+  x_0=\hat{x}+\hat{\delta}_x\mathbf{1},
+  \qquad
+  \lambda_0=\tilde{\lambda},
+  \qquad
+  s_0=\hat{s}+\hat{\delta}_s\mathbf{1}.
+\]
+这些平移保证 \(x_0\) 和 \(s_0\) 严格为正，并避免它们过于接近边界或尺度差异过大。注意，平移后一般不再严格满足 \(Ax=b\) 和 \(A^\top\lambda+s=c\)，这正是不可行内点法允许的。
+\end{AlgorithmBox}
+
+\begin{Remark}{提取公式的校正}{}
+PPT 提取文本中上述尺度平衡分母写成类似 \(21^\top\hat{s}\) 的形式。结合 NW06 Algorithm 14.3 和上下文，应解释为
+\[
+  2\mathbf{1}^\top\hat{s},
+  \qquad
+  2\mathbf{1}^\top\hat{x}.
+\]
+\end{Remark}
+
+\begin{AlgorithmBox}{Mehrotra 型预测--校正步}{}
+给定 \(x_k>0\)、\(s_k>0\)，令
+\[
+  \mu_k=\frac{x_k^\top s_k}{n}.
+\]
+\begin{enumerate}
+  \item 求仿射缩放方向：
+  \[
+    \begin{bmatrix}
+      0&A^\top&I\\
+      A&0&0\\
+      S_k&0&X_k
+    \end{bmatrix}
+    \begin{bmatrix}
+      \Delta x_k^{\mathrm{aff}}\\
+      \Delta\lambda_k^{\mathrm{aff}}\\
+      \Delta s_k^{\mathrm{aff}}
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+      -r_k^c\\
+      -r_k^b\\
+      -X_kS_k\mathbf{1}
+    \end{bmatrix}.
+  \]
+  \item 计算仿射最大步长
+  \[
+    \alpha_{\mathrm{aff}}^{\mathrm{pri}}
+    =
+    \min\left\{
+      1,\;
+      \min_{i:(\Delta x_k^{\mathrm{aff}})_i<0}
+      -\frac{(x_k)_i}{(\Delta x_k^{\mathrm{aff}})_i}
+    \right\},
+  \]
+  \[
+    \alpha_{\mathrm{aff}}^{\mathrm{dual}}
+    =
+    \min\left\{
+      1,\;
+      \min_{i:(\Delta s_k^{\mathrm{aff}})_i<0}
+      -\frac{(s_k)_i}{(\Delta s_k^{\mathrm{aff}})_i}
+    \right\}.
+  \]
+  \item 估计仿射步后的互补性：
+  \[
+    \mu_{\mathrm{aff}}
+    =
+    \frac{
+    (x_k+\alpha_{\mathrm{aff}}^{\mathrm{pri}}\Delta x_k^{\mathrm{aff}})^\top
+    (s_k+\alpha_{\mathrm{aff}}^{\mathrm{dual}}\Delta s_k^{\mathrm{aff}})
+    }{n}.
+  \]
+  \item 选择中心化参数
+  \[
+    \sigma_k=
+    \left(\frac{\mu_{\mathrm{aff}}}{\mu_k}\right)^3.
+  \]
+  \item 求校正方向：
+  \[
+    \begin{bmatrix}
+      0&A^\top&I\\
+      A&0&0\\
+      S_k&0&X_k
+    \end{bmatrix}
+    \begin{bmatrix}
+      \Delta x_k\\
+      \Delta\lambda_k\\
+      \Delta s_k
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+      -r_k^c\\
+      -r_k^b\\
+      -X_kS_k\mathbf{1}
+      -\Delta X_k^{\mathrm{aff}}\Delta S_k^{\mathrm{aff}}\mathbf{1}
+      +\sigma_k\mu_k\mathbf{1}
+    \end{bmatrix}.
+  \]
+  \item 采用 fraction-to-the-boundary 步长。例如令 \(\eta_k\in[0.9,1)\) 且 \(\eta_k\to1\)，取
+  \[
+    \alpha_k^{\mathrm{pri}}
+    =
+    \min\left\{
+      1,\;
+      \eta_k
+      \min_{i:(\Delta x_k)_i<0}
+      -\frac{(x_k)_i}{(\Delta x_k)_i}
+    \right\},
+  \]
+  对 \(s_k,\Delta s_k\) 同样定义 \(\alpha_k^{\mathrm{dual}}\)。然后更新
+  \[
+    x_{k+1}=x_k+\alpha_k^{\mathrm{pri}}\Delta x_k,
+  \]
+  \[
+    (\lambda_{k+1},s_{k+1})
+    =
+    (\lambda_k,s_k)
+    +
+    \alpha_k^{\mathrm{dual}}(\Delta\lambda_k,\Delta s_k).
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{预测--校正的作用}{}
+仿射方向试图快速降低互补性，可能太靠近边界；校正项
+\[
+  -\Delta X_k^{\mathrm{aff}}\Delta S_k^{\mathrm{aff}}\mathbf{1}
+\]
+补偿 Newton 线性化遗漏的二阶互补项，而 \(\sigma_k\mu_k\mathbf{1}\) 把方向拉回中心路径附近。Mehrotra 型方法在实际 LP 软件中非常有效，但其原始实用形式并不像长步路径跟踪法那样直接自带完整的全局收敛证明；实际实现常配合额外保护策略。
+\end{Remark}
+
+\subsection{内点法线性系统的求解}
+
+内点法每步主要计算量来自求解 Newton 线性系统
+\[
+  \begin{bmatrix}
+    0&A^\top&I\\
+    A&0&0\\
+    S&0&X
+  \end{bmatrix}
+  \begin{bmatrix}
+    \Delta x\\ \Delta\lambda\\ \Delta s
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    -r^c\\ -r^b\\ -r^{xs}
+  \end{bmatrix}.
+\]
+由第一行得
+\[
+  \Delta s=-r^c-A^\top\Delta\lambda.
+\]
+代入第三行
+\[
+  S\Delta x+X\Delta s=-r^{xs}
+\]
+可得。这里 \(X\) 与 \(S\) 都是对角矩阵，故 \(S^{-1}X=XS^{-1}\)，因此
+\[
+  \Delta x
+  =
+  -S^{-1}r^{xs}
+  +
+  XS^{-1}r^c
+  +
+  XS^{-1}A^\top\Delta\lambda.
+\]
+再代入第二行 \(A\Delta x=-r^b\)，得到正规方程
+\[
+  A(XS^{-1})A^\top\Delta\lambda
+  =
+  -r^b-A(XS^{-1})r^c+AS^{-1}r^{xs}.
+\]
+求出 \(\Delta\lambda\) 后，再回代
+\[
+  \Delta s=-r^c-A^\top\Delta\lambda,
+\]
+\[
+  \Delta x=-S^{-1}r^{xs}-XS^{-1}\Delta s.
+\]
+对稠密问题，可以对
+\[
+  A(XS^{-1})A^\top
+\]
+做 Cholesky 分解；对大规模稀疏问题，变量排序、填充控制和条件数都会显著影响效率与稳定性。
+
+\begin{Remark}{本讲复习重点}{}
+复习线性规划时应掌握三种互补视角：
+\begin{itemize}
+  \item 几何视角：标准型可行域、多面体、极点和基本可行解；
+  \item 单纯形视角：基、约化成本、进入/离开变量、比值检验、退化和 Bland 规则；
+  \item 内点视角：LP KKT 条件、中心路径、互补度量、原始--对偶 Newton 系统和预测--校正步。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+线性规划的理论结构特别完整：最优解可在极点处寻找，单纯形法沿基本可行解的邻接关系移动，
+内点法则沿中心路径在可行域内部逼近最优面。几何、代数和内点观点给出的是同一个 LP 对偶和
+KKT 结构的不同计算实现。
+\end{Remark}

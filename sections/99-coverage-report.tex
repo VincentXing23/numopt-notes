@@ -1,0 +1,214 @@
+\section{Coverage Report and Manual Checks}
+\enlargethispage{\baselineskip}
+
+\subsection{PPT-to-Lecture Mapping}
+
+\begin{center}
+\footnotesize
+\begin{tabularx}{0.96\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+PPT source & Lecture coverage \\
+\midrule
+\texttt{2026\_1\_Slides\_Grad\_NumOpt} &
+Lecture 1: course overview, optimization model, convergence concepts, problem
+taxonomy, and course-module preview. \\
+\texttt{2026\_02\_1\_Slides\_Grad\_NumOpt} &
+Lecture 2: descent direction, Taylor theorem, unconstrained optimality
+conditions, convex global minimizers, Q/R rates, and differential calculus
+examples. \\
+\texttt{2026\_02\_2\_Slides\_Grad\_NumOpt} &
+Lecture 3: line-search conditions, Byrd--Nocedal, Zoutendijk, interpolation
+backtracking, steepest descent rates, BB steps, and nonmonotone line search. \\
+\texttt{2026\_02\_3\_Slides\_Grad\_NumOpt} &
+Lecture 4: linear CG, nonlinear CG, Newton method, Hessian modifications,
+modified Cholesky, truncated CG, and Newton--CG. \\
+\texttt{2026\_03\_1\_Slides\_Grad\_NumOpt} &
+Lecture 5: NLP model, multiplier intuition, tangent/normal cones, cone
+terminology, LICQ, Farkas, KKT, critical cone, and second-order conditions. \\
+\texttt{2026\_03\_2\_Slides\_Grad\_NumOpt} &
+Lecture 6: LP standard form, LP hyperplane geometry, BFS/extreme points,
+simplex, degeneracy/Bland, primal-dual KKT, central path, path following, and
+predictor-corrector Newton systems. \\
+\texttt{2026\_03\_3\_Slides\_Grad\_NumOpt} &
+Lecture 7: quadratic programming model classes, equality-constrained QP KKT
+systems, reduced-Hessian tests, linear algebra solves, active-set methods, QP
+interior-point systems, and predictor-corrector steps. \\
+\texttt{2026\_03\_4\_Slides\_Grad\_NumOpt} &
+Lecture 8: nonlinear programming algorithms, quadratic and exact penalty
+functions, augmented Lagrangian methods, ADMM, SQP local QP models,
+IQP/EQP/SLQP distinctions, Maratos effect, second-order correction, and
+nonlinear interior-point methods. \\
+\texttt{2026\_04\_1\_Slides\_Grad\_NumOpt} &
+Lecture 9: unconstrained nonsmooth optimization, local Lipschitz continuity,
+convex subgradients, Clarke generalized directional derivatives, Clarke
+subdifferentials, Clarke calculus rules, gradient-limit characterization,
+Frechet subdifferentials, limiting subdifferentials, and their relations. \\
+\texttt{2026\_04\_2\_Slides\_Grad\_NumOpt} &
+Lecture 10: subgradient methods for convex Lipschitz optimization, fixed and
+diminishing stepsize convergence, Clarke steepest descent directions, gradient
+sampling approximations, the gradient sampling algorithm, and nonsmooth
+quasi-Newton extensions. \\
+\texttt{2026\_04\_3\_Slides\_Grad\_NumOpt} &
+Lecture 11: composite nonsmooth objectives, proximal mappings and calculus
+rules, proximal-gradient descent and line searches, convex rates, FISTA, and
+proximal Newton/quasi-Newton extensions. \\
+\texttt{2026\_05\_1\_Slides\_Grad\_NumOpt} &
+Lecture 12: Lagrangian duality, LP lower-bound examples, dual functions,
+weak and strong duality, geometric supporting-hyperplane interpretations,
+Slater conditions, duality-gap certificates, trust-region subproblem
+optimality, and double dual examples. \\
+\texttt{2026\_05\_2\_Slides\_Grad\_NumOpt} &
+Lecture 13: applications of duality, including Farkas' lemma via duality,
+KKT conditions and zero duality gap, dual norms and bidual norms, conjugate
+functions, Fenchel inequalities, Fenchel duality, and resource allocation. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Proof Reference Map}
+
+The main proof references are:
+\begin{itemize}
+  \item Lecture 1: NW06 Chapter 1 and Boyd--Vandenberghe Chapter 1 for
+  background context.
+  \item Lecture 2: NW06 Chapter 2 for Taylor-based first- and second-order
+  unconstrained optimality conditions.
+  \item Lecture 3: NW06 Chapter 3 for Wolfe/Zoutendijk and steepest-descent
+  analysis; Byrd--Nocedal \cite{byrd_nocedal_1989} for the analytic decrease
+  condition; BB and adaptive variants from
+  \cite{barzilai_borwein_1988,fletcher_2012,zhou_gao_dai_2006}.
+  \item Lecture 4: NW06 Chapter 5 for CG, NW06 Sections 3.4 and 7.1--7.2 for
+  Newton and Newton--CG, plus classical CG/inexact-Newton references listed in
+  the lecture source note.
+  \item Lecture 5: NW06 Chapter 12 for KKT and second-order constrained
+  optimality conditions.
+  \item Lecture 6: Luenberger--Ye Chapter 2 for BFS/extreme point geometry,
+  NW06 Chapter 13 for simplex, and NW06 Chapter 14 for primal-dual
+  interior-point methods.
+  \item Lecture 7: NW06 Chapter 16 for equality-constrained QP, KKT linear
+  systems, Schur-complement and null-space methods, and convex QP active-set
+  methods; the QP primal-dual interior-point formulas follow the PPT notation
+  and the residual and Newton system structure used in Lecture 6.
+  \item Lecture 8: NW06 Chapters 17--19 for penalty functions, augmented
+  Lagrangian methods, SQP, merit functions, Maratos effect, and nonlinear
+  interior-point methods; Beck Chapter 15 and Deng--Yin \cite{deng_yin_2016}
+  for the ADMM remarks.
+  \item Lecture 9: Beck Chapter 3 for convex subgradients and convex
+  subdifferential examples; Clarke \cite{clarke_1990} for generalized
+  directional derivatives, Clarke subdifferentials, calculus rules, the
+  mean-value theorem, and gradient-limit characterization; Bonnans--Shapiro
+  \cite{bonnans_shapiro_2000} for local Lipschitz facts about convex functions.
+  \item Lecture 10: Beck Chapter 8 for subgradient-method recurrences and
+  \(O(1/\sqrt{k})\) convex nonsmooth rates; Clarke \cite{clarke_1990} for the
+  generalized directional derivative and Clarke stationarity background;
+  Burke--Lewis--Overton \cite{burke_lewis_overton_2005} for gradient sampling
+  convergence; Mahdavi-Amiri--Yousefpour, Lewis--Overton, and Yousefpour
+  \cite{mahdavi_amiri_yousefpour_2012,lewis_overton_2013,yousefpour_2016} for
+  the algorithmic extensions listed in the PPT.
+  \item Lecture 11: Beck Chapters 6 and 10 \cite{beck_2017} for proximal
+  mappings, prox calculus, stationarity, proximal-gradient descent and
+  \(O(1/k)\)/linear rates; Beck--Teboulle \cite{beck_teboulle_2009} for FISTA
+  and its \(O(1/k^2)\) convex function-value rate.
+  \item Lecture 12: Boyd--Vandenberghe Chapters 2 and 5
+  \cite{boyd_convex_2004} for supporting hyperplanes, convex duality, weak
+  and strong duality, Slater's condition, and duality-gap certificates; NW06
+  \cite{nocedal_wright_2006} for trust-region subproblem optimality
+  conditions.
+  \item Lecture 13: Beck Chapter 4 \cite{beck_2017} for conjugate functions,
+  Fenchel inequalities, biconjugation, and Fenchel duality; Boyd--Vandenberghe
+  Chapters 5--6 \cite{boyd_convex_2004} for KKT/duality relations,
+  dual norms, and resource-allocation dual derivations.
+\end{itemize}
+
+\subsection{Manual Checks}
+
+\begin{itemize}
+  \item Manual check completed: Lecture 1--13 的全局章节格式已统一。每讲开头均按
+  ``来源与参考文献'' 后紧接 ``覆盖说明'' 的顺序组织；每讲章末均只保留
+  ``本讲复习重点'' 与 ``本讲小结'' 两个复习型 remark。Lecture 1--6 原章末覆盖说明已移至章首，
+  Lecture 7--13 已补齐章首覆盖说明；本轮未修改期末复习题集。
+  \item Manual check completed: Lecture 13 已按 PPT \texttt{2026\_05\_2}
+  整理为中文讲义；Farkas 引理及其 LP 对偶证明、零对偶间隙推出 KKT、凸 KKT 充分性、
+  对偶范数、\(\ell_p/\ell_q\) 对偶、双重对偶范数、等式约束问题的共轭对偶变换、
+  Fenchel 共轭定义、二次例子、共轭函数基本性质、常见共轭函数、Fenchel 对偶和资源分配对偶
+  均已覆盖。PPT 中锥定义量词、\(\ell_p\) 范数绝对值、\(\max/\sup\)、等式约束对偶公式
+  和资源分配下标 \(n/N\) 已在讲义中统一修正。本 PPT 无图片资源，因此未新增 figures。
+  \item Manual check completed: Lecture 12 已按 PPT \texttt{2026\_05\_1}
+  整理为中文讲义；LP 下界例子、Lagrangian 函数、对偶函数、线性近似视角、对偶问题、
+  对偶函数凹性、弱/强对偶、\(\mathcal{G}\) 与 \(\mathcal{A}\) 的几何解释、
+  Slater 条件、弱 Slater 备注、二次等式约束例子、信赖域子问题、对偶间隙停止准则和
+  double dual 均已覆盖。PPT 中 \(k_i/c_i\) 记号漂移、几何集合中等式/不等式下标顺序、
+  weak Slater 页的符号方向和 trust-region theorem 的变量名已在讲义中统一说明或修正。
+  本讲七张 PPT 几何图片均已复制到 \texttt{figures/2026\_05\_1} 并插入正文。
+  \item Manual check completed: Lecture 11 已按 PPT \texttt{2026\_04\_3}
+  整理为中文讲义；prox 定义、软阈值、投影、prox 演算、第一/第二近端定理、近端梯度方向下降性、
+  聚点驻性、凸速率、FISTA、proximal Newton 与 proximal quasi-Newton 扩展均已覆盖。
+  PPT 中 proximal mapping 的函数名、软阈值正部符号、投影集合凸性、第一近端定理 proper 假设、
+  norm composition 公式、步长 \(\mu=1/L_f\) 与 \(O(1/k)\) 上界中的距离平方项已按 Beck 教材修正。
+  本轮进一步补充径向 prox 公式的多值/凸性边界说明，以及 prox、梯度映射、PGD/FISTA 和近端 Newton
+  的考试复习重点。
+  \item Manual check completed: Lecture 10 已按 PPT \texttt{2026\_04\_2}
+  整理为中文讲义；次梯度法、固定步长误差邻域、递减步长收敛、Clarke 最速下降方向、
+  \(G_\epsilon(x)\)/\(G_{\epsilon,m}(x)\) 近似、采样下降方向计算和梯度采样算法已覆盖。
+  固定采样半径 GS 收敛结论已校正为固定 \(\epsilon\) 下的 \(G_\epsilon\)-近似驻点结论，
+  避免误写为精确 Clarke 驻点。PPT 中 \(f^O\) 已统一修正为 \(f^\circ\)，
+  \texttt{convexhull} 已规范为 \(\operatorname{conv}\)，梯度采样的主要结论引用
+  BLO05 的梯度采样收敛定理而不复制完整概率证明。
+  \item Manual check completed: Lecture 9 已按 PPT \texttt{2026\_04\_1}
+  整理为中文讲义；局部 Lipschitz 连续、凸次微分、Clarke 广义方向导数、Clarke 次微分、
+  Clarke 正则性、集合值上半连续、Fréchet 次微分与 limiting 次微分等概念已覆盖。
+  PPT 中 \(f^O\)、Clare、\(\partial_c\)、limiting 次微分维度和梯度极限闭包等记号/OCR
+  问题已在讲义中修正；凸次微分、Clarke 导数基本性质、Hahn--Banach 支撑函数论证、
+  演算规则、中值定理、闭图性、梯度极限刻画和各类次微分包含关系已补充中文证明。
+  本轮进一步补入作业型 Clarke 次微分计算例题，包括有限最大值、光滑项加
+  \(\ell_1\) 项、欧氏范数仿射复合和负次梯度不一定下降的提醒。
+  \item Manual check completed: Lecture 8 已按 PPT \texttt{2026\_03\_4}
+  核对二次罚函数、精确 \(\ell_1\) 罚函数、增广 Lagrangian、ADMM、SQP、中心路径和
+  非线性规划内点法；核心短定理补充中文证明，长局部稳定性结论给出 NW06 证明链说明。
+  PPT 中关于秩、病态、等式约束、算法技巧等英文 OCR/拼写问题以及若干内点法消元维度问题已修正。
+  \item Manual check completed: Lecture 7 已按 PPT \texttt{2026\_03\_3}
+  核对等式约束 QP、KKT 矩阵非奇异性、唯一全局解、QP 主动集法、删除负乘子的下降性质、
+  QP 内点法初始迭代和预测--校正两个阶段；关键结论均补充中文证明。PPT 中
+  \(\Lambda Y\mathbf{1}\)、\(\mathbf{1}\)、\(r^p/r^y\)、\(m_2\) 分母和部分集合/拼写 OCR 问题已统一修正。
+  \item Manual check completed: Lecture 6 已按 PPT \texttt{2026\_03\_2}
+  核对 LP 几何、BFS/极点、单纯形法、原始--对偶 KKT、中心路径、长步路径跟踪和
+  Mehrotra 型预测--校正；PPT 的通用 Newton 方程已并入原始--对偶 KKT 小节。
+  PPT 中 polyhedron/polytope 术语与标准术语相反，讲义已明确说明并采用标准术语。
+  \item Manual check completed: Lecture 2 已按 PPT \texttt{2026\_02\_1}
+  重新核对下降方向、Taylor 定理、无约束一/二阶必要条件、二阶充分条件、凸函数全局极小条件、
+  Q/R 收敛速度、梯度与 Hessian 矩阵微分例题；教材只用于补证明。严格局部极小点的 PPT 表述歧义
+  已在 Lecture 2 中修正并备注。
+  \item Manual check completed: Lecture 3 已按 PPT \texttt{2026\_02\_2}
+  核对线搜索条件、Byrd--Nocedal/Zoutendijk 条件、最速下降收敛率和 BB 步长；
+  非单调 BB 线搜索证明中补充了 Lipschitz 区域、统一常数和次线性证明的 Fejér 单调性说明。
+  \item Manual check completed: Lecture 4 已按 PPT \texttt{2026\_02\_3}
+  核对线性 CG、非线性 CG、Newton、修正 Newton 和 Newton--CG；FR 全局收敛证明按
+  NW06/Al-Baali 的反证级数链修正，Newton 方向下降性中使用 \(g^\top H^{-1}g\)
+  解释 Hessian 正定情形。
+  \item Manual check completed: Lecture 5 已按 PPT \texttt{2026\_03\_1}
+  核对切锥、线性化可行锥、LICQ、Farkas、KKT、严格互补、临界锥和二阶条件；
+  二阶必要条件证明补清了可行序列构造和 \(\mathcal{L}(z_k,\lambda^\ast)=f(z_k)\) 的依据。
+  \item Manual check completed: Lecture 1 已按 PPT \texttt{2026\_1}
+  核对课程动机、优化模型、必要/充分条件、迭代方法、局部/全局收敛概念、
+  问题类型和四个课程模块预览；本讲为导论页组，无编号定理或算法需要补证。
+  \item Manual check completed: 已对 \texttt{main.tex} 实际接入的 Lecture 1--11
+  完成一次全书横向复核。本轮去除了讲义正文和 theorem-like 标题中的课程内部手工编号，
+  复查了梯度/Hessian、KKT 乘子、Clarke 次微分与近端映射记号、活动章节引用键
+  以及 PPT 图片接入。本轮同步将期末复习题集范围扩展到 Lecture 11，并把三次书面作业中的
+  高频题型沉淀为讲义例题或题集题目。
+  \item Manual check completed: several PPT OCR/spelling issues were corrected in the
+  lecture text, including changing ``\(k\to0\)'' to \(k\to\infty\) in the
+  Armijo counterexample, correcting ``Newotn'', and interpreting
+  interior-point denominators printed as ``\(21^\top\)'' as
+  \(2\mathbf{1}^\top\).
+  \item Manual check completed: 已重新核对所有 PPT 提取出的插图入口。
+  PPT \texttt{2026\_02\_2} 的 BB 非单调线搜索图和
+  PPT \texttt{2026\_03\_4} 的 Maratos effect 图已复制到 \texttt{figures}。
+  本轮新增的几何/算法图示主要使用 TikZ 绘制；另选取少量教材图作为备考辅助，
+  统一放在 \texttt{figures/textbooks}，并在 caption 中标注来源：
+  NW06 Figures 2.7, 16.3, 17.1--17.2, 17.4，Boyd--Vandenberghe Figure 2.11，
+  Beck Figures 3.1, 8.2 和 10.1。讲义不使用外部热链接。
+  \item Manual check completed: Lecture 8's final warning example for line-search
+  interior-point methods not being globally convergent has been added after
+  line-search interior-point method.
+\end{itemize}

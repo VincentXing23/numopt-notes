@@ -1,0 +1,36 @@
+% Page layout
+\usepackage[a4paper, margin=2.2cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+
+% Math
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% Colors and theorem boxes
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins, breakable, theorems}
+\usetikzlibrary{decorations.pathreplacing}
+
+% Links and references
+\usepackage[colorlinks=true, linkcolor=MidnightBlue, citecolor=MidnightBlue, urlcolor=MidnightBlue]{hyperref}
+\usepackage[nameinlink, noabbrev]{cleveref}
+
+% Lists and tables
+\usepackage{enumitem}
+\setlist[itemize]{topsep=2pt, itemsep=1pt}
+\setlist[enumerate]{topsep=2pt, itemsep=1pt}
+\usepackage{booktabs}
+\usepackage{tabularx}
+
+% Code snippets
+\usepackage{listings}
+
+% Bibliography (same style as OR notes)
+\usepackage[backend=biber, style=gb7714-2015, sorting=nyt]{biblatex}
+\addbibresource{refs/references.bib}

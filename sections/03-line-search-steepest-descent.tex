@@ -1,0 +1,852 @@
+\section{Lecture 3: 线搜索与最速下降法}
+
+\begin{Remark}{来源与参考文献}{}
+本讲根据 PPT \texttt{2026\_02\_2\_Slides\_Grad\_NumOpt} 整理。定义、定理陈述和主要公式以 PPT 为准；教材用于补全证明细节。线搜索条件和收敛性论证主要参考
+Nocedal--Wright \cite[Ch.~3]{nocedal_wright_2006}；多项式插值回溯也参考
+Dennis--Schnabel \cite[Alg.~A6.3.1]{dennis_schnabel_1983}。Byrd--Nocedal 条件、BB 步长和非单调/自适应变体参考
+\cite{byrd_nocedal_1989,barzilai_borwein_1988,fletcher_2012,zhou_gao_dai_2006}。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_02\_2} 中的主要内容：简单下降不足、仅 Armijo 下降不足、
+Armijo--Goldstein 回溯、弱/强 Wolfe 条件、可接受步长存在性、Byrd--Nocedal 条件、
+Zoutendijk 条件、多项式插值回溯、Curry--Altman 条件与 Goldstein 条件、最速下降法、
+R-线性和次线性局部收敛速度、NW06 初始试探步长、凸二次问题中的谱分量解释、
+有限记忆与自适应 BB 动机、BB1/BB2 步长及其界、BB 非单调图示，以及非线性问题中的非单调 BB 线搜索。
+\end{Remark}
+
+\subsection{为什么需要步长条件}
+
+设 \(p\) 是 \(f\) 在 \(x\) 处的搜索方向。线搜索方法把多维问题限制到一条射线上，定义一元函数
+\[
+  h(\alpha)=f(x+\alpha p),\qquad
+  h'(0)=\grad f(x)^\top p.
+\]
+若 \(p\) 是下降方向，则 \(h'(0)<0\)。线搜索的任务是选取合适的正步长 \(\alpha>0\)，既要让目标函数充分下降，又不能让步长小到几乎不移动。
+
+\begin{Example}{仅有函数值下降并不够}{}
+考虑
+\[
+  f(x)=\frac12x^2,\qquad x^\ast=0,\qquad x_0=1,
+\]
+并使用最速下降方向 \(-\grad f(x_k)=-x_k\)。若取
+\[
+  \alpha_k=2-\frac{1}{|x_k|2^{k+2}},
+\]
+则
+\[
+  x_{k+1}=x_k-\alpha_k x_k
+  =-x_k\left(1-\frac{1}{|x_k|2^{k+2}}\right).
+\]
+可以验证
+\[
+  x_{2k}\to \frac12,\qquad x_{2k+1}\to -\frac12,
+\]
+并且 \(f(x_{k+1})<f(x_k)\)。因此，单纯要求每一步函数值下降，并不能保证迭代收敛到极小点。
+\end{Example}
+
+\begin{Example}{仅有 Armijo 下降也可能步长过小}{}
+仍取 \(f(x)=\frac12x^2\)、\(x_0=1\)。若
+\[
+  \alpha_k=\frac{1}{x_k2^{k+2}},
+\]
+则
+\[
+  x_{k+1}=x_k-\alpha_k x_k
+  =x_k-\frac{1}{2^{k+2}}.
+\]
+于是
+\[
+  x_k\to \frac12\ne0.
+\]
+另一方面，步长满足 \(c_1=1/2\) 时的 Armijo 充分下降条件。这个例子说明，充分下降条件本身仍不足以保证收敛，因为步长可能趋于 \(0\) 太快。PPT 中该例最后写作 \(k\to0\)，这里按数学含义更正为 \(k\to\infty\)。
+\end{Example}
+
+\subsection{Armijo、Goldstein 与 Wolfe 条件}
+
+\begin{Definition}{Armijo 条件}{}
+设 \(h'(0)<0\)，给定 \(c_1\in(0,1)\)。若步长 \(\alpha>0\) 满足
+\[
+  h(\alpha)\le h(0)+c_1\alpha h'(0),
+\]
+则称 \(\alpha\) 满足 Armijo 条件（Armijo condition），也称充分下降条件（sufficient decrease condition）。
+\end{Definition}
+
+由于 \(h'(0)<0\)，右端严格小于 \(h(0)\)。因此 Armijo 条件比简单的 \(h(\alpha)<h(0)\) 更强，它要求函数值下降量至少与一阶预测下降量成比例。
+
+\begin{Definition}{Armijo--Goldstein 条件}{}
+给定 \(c_1\in(0,1)\) 和 \(0<\tau_1\le\tau_2<1\)。若步长 \(\alpha\) 是由试探序列
+\[
+  t^{(i)}\in[\tau_1t^{(i-1)},\tau_2t^{(i-1)}],
+  \qquad t^{(0)}=1,
+\]
+产生的满足 Armijo 条件的最大可接受值，则称 \(\alpha\) 满足 PPT 中的 Armijo--Goldstein 回溯条件。特别地，当 \(\tau_1=\tau_2=\rho\) 时，就得到标准回溯规则
+\[
+  \alpha\leftarrow\rho\alpha.
+\]
+\end{Definition}
+
+\begin{AlgorithmBox}{简单回溯线搜索}{}
+给定 \(h'(0)<0\)、初始试探步长 \(\alpha^{(0)}>0\)、收缩因子 \(\rho\in(0,1)\) 和 \(c_1\in(0,1)\)：
+\begin{enumerate}
+  \item 令 \(\alpha\leftarrow\alpha^{(0)}\)。
+  \item 当
+  \[
+    h(\alpha)>h(0)+c_1\alpha h'(0)
+  \]
+  时，令 \(\alpha\leftarrow\rho\alpha\)。
+  \item 返回被接受的 \(\alpha\)。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Definition}{弱 Wolfe 条件}{}
+给定常数 \(0<c_1<c_2<1\)。若步长 \(\alpha>0\) 满足
+\[
+  h(\alpha)\le h(0)+c_1\alpha h'(0),
+  \qquad
+  h'(\alpha)\ge c_2h'(0),
+\]
+则称 \(\alpha\) 满足弱 Wolfe 条件（weak Wolfe conditions）。第二个不等式称为曲率条件（curvature condition）。
+\end{Definition}
+
+\begin{Definition}{强 Wolfe 条件}{}
+给定常数 \(0<c_1<c_2<1\)。若步长 \(\alpha>0\) 满足 Armijo 条件，并且满足
+\[
+  |h'(\alpha)|\le c_2|h'(0)|,
+\]
+则称 \(\alpha\) 满足强 Wolfe 条件（strong Wolfe conditions）。
+\end{Definition}
+
+Armijo 条件保证足够下降，Wolfe 曲率条件则防止接受过小的步长。若 \(\alpha\) 太小，则 \(h'(\alpha)\) 通常仍接近 \(h'(0)<0\)，难以满足 \(h'(\alpha)\ge c_2h'(0)\) 或强 Wolfe 条件。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[xscale=1.05,yscale=0.8]
+  \draw[->] (-0.15,0) -- (4.8,0) node[right] {\(\alpha\)};
+  \draw[->] (0,-0.15) -- (0,3.4) node[above] {\(h(\alpha)\)};
+  \draw[thick, blue!70!black] plot[smooth] coordinates
+    {(0,2.7) (0.55,1.72) (1.25,1.05) (2.0,0.88) (2.85,1.18) (3.8,2.12)};
+  \draw[dashed, red!70!black] (0,2.7) -- (4.35,0.52)
+    node[pos=0.78,below] {Armijo 右端};
+  \draw[dotted] (1.25,0) -- (1.25,1.05);
+  \fill (1.25,1.05) circle (1.3pt) node[below right] {可接受};
+  \node[left] at (0,2.7) {\(h(0)\)};
+  \draw[->, gray!70] (0,2.7) -- (0.9,1.1) node[midway,left] {\(h'(0)<0\)};
+\end{tikzpicture}
+\caption{一维线搜索示意：Armijo 线给出足够下降的上界，Wolfe 曲率条件进一步避免选择过小步长。示意图根据 NW06 Chapter 3 的线搜索条件绘制 \cite{nocedal_wright_2006}。}
+\label{fig:armijo-wolfe-line-search}
+\end{figure}
+
+\begin{Theorem}{可接受步长的存在性}{}
+设 \(f\in C^1\)，\(p_k\) 是 \(f\) 在 \(x_k\) 处的下降方向，且 \(f\) 在射线
+\[
+  \{x_k+\alpha p_k:\alpha>0\}
+\]
+上有下界。若 \(0<c_1<c_2<1\) 且 \(0<\tau_1\le\tau_2<1\)，则存在满足 Armijo--Goldstein 回溯条件的步长，也存在满足弱 Wolfe 条件和强 Wolfe 条件的步长。
+\end{Theorem}
+
+\begin{proof}
+记
+\[
+  h(\alpha)=f(x_k+\alpha p_k).
+\]
+由于 \(p_k\) 是下降方向，\(h'(0)<0\)。
+
+先看 Armijo--Goldstein 回溯。由 \(h\) 在 \(0\) 处可微，
+\[
+  h(\alpha)=h(0)+\alpha h'(0)+o(\alpha).
+\]
+因为 \(h'(0)<0\)，可取足够小的 \(\bar{\alpha}>0\)，使得当 \(0<\alpha\le\bar{\alpha}\) 时，
+\[
+  o(\alpha)\le -(1-c_1)\alpha h'(0).
+\]
+于是
+\[
+  h(\alpha)\le h(0)+c_1\alpha h'(0).
+\]
+这说明所有充分小的正步长都满足 Armijo 条件。回溯试探步长趋于 \(0\)，所以回溯过程有限步终止。
+
+下面说明弱 Wolfe 步长存在。令
+\[
+  \ell(\alpha)=h(0)+c_1\alpha h'(0).
+\]
+由于 \(h'(0)<0\)，直线 \(\ell(\alpha)\) 随 \(\alpha\to\infty\) 趋于 \(-\infty\)。而 \(h\) 在该射线上有下界，因此必存在 \(\alpha_1>0\)，使得
+\[
+  h(\alpha_1)>\ell(\alpha_1).
+\]
+另一方面，前面已经说明充分小的 \(\alpha>0\) 满足 \(h(\alpha)\le\ell(\alpha)\)。在第一次从 Armijo 区域离开的区间上，对 \(h(\alpha)-\ell(\alpha)\) 使用中值定理，可得到某点 \(\alpha_W\)，使得 Armijo 条件成立，并且
+\[
+  h'(\alpha_W)\ge c_1h'(0)>c_2h'(0),
+\]
+其中最后一个不等式利用了 \(h'(0)<0\) 和 \(c_1<c_2\)。因此 \(\alpha_W\) 满足弱 Wolfe 条件。
+
+由于上面得到的点满足
+\[
+  h'(\alpha_W)=c_1h'(0),
+\]
+并且 \(0<c_1<c_2\)，所以
+\[
+  |h'(\alpha_W)|=c_1|h'(0)|<c_2|h'(0)|.
+\]
+因此同一个步长也满足强 Wolfe 条件。实际算法中通常用 bracket/zoom 过程寻找这类步长。
+\end{proof}
+
+\subsection{Byrd--Nocedal 条件与 Zoutendijk 条件}
+
+\begin{Definition}{Byrd--Nocedal 条件}{}
+设 \(p\) 是下降方向，\(\chi_1,\chi_2\in(0,1)\) 为给定常数。若步长 \(\alpha\) 满足下列两个不等式中的至少一个：
+\[
+  h(\alpha)-h(0)
+  \le -\chi_1\frac{h'(0)^2}{\norm{p}^2},
+  \qquad
+  h(\alpha)-h(0)\le \chi_2h'(0),
+\]
+则称 \(\alpha\) 满足 Byrd--Nocedal 条件。该条件主要用于收敛性分析，而不是实际线搜索实现；用于收敛定理时，\(\chi_1,\chi_2\) 应理解为对所有迭代统一有效的常数。
+\end{Definition}
+
+\begin{Theorem}{Armijo--Goldstein 或 Wolfe 条件推出 Byrd--Nocedal 下降}{}
+设水平集
+\[
+  \mathcal{N}_0=\{x\in\R^n:f(x)\le f(x_0)\}.
+\]
+若 \(\grad f\) 在 \(\mathcal{N}_0\) 上 Lipschitz 连续，即存在 \(L>0\)，使得
+\[
+  \norm{\grad f(x)-\grad f(y)}\le L\norm{x-y},
+  \qquad x,y\in\mathcal{N}_0,
+\]
+则由 Armijo--Goldstein 回溯条件或 Wolfe 条件接受的步长，都能推出某组常数 \(\chi_1,\chi_2\) 下的 Byrd--Nocedal 下降估计。
+\end{Theorem}
+
+\begin{proof}
+下面证明沿 PPT 思路展开。严格地说，使用 Lipschitz 上界时需要试探线段位于该 Lipschitz 区域内；PPT 将其写成在水平集
+\(\mathcal{N}_0\) 上成立，讲义中按线搜索分析的标准理解，即在包含相关水平集和试探线段的邻域内有同一常数 \(L\)。
+
+记 \(g_0=h'(0)<0\)。由 \(\grad f\) 的 Lipschitz 连续性，可得沿方向 \(p\) 的一维上界
+\[
+  h(\alpha)
+  \le h(0)+\alpha h'(0)+\frac{L}{2}\alpha^2\norm{p}^2.
+\]
+
+先考虑 Armijo--Goldstein 回溯。如果初始步长 \(\alpha=1\) 被接受，则
+\[
+  h(\alpha)-h(0)\le c_1h'(0),
+\]
+这就是第二个 Byrd--Nocedal 不等式，例如可取 \(\chi_2=c_1\)。
+
+否则，设 \(\alpha\) 是被接受的步长，前一个被拒绝的步长为 \(\alpha/\tau\)，其中 \(\tau\in[\tau_1,\tau_2]\)。拒绝意味着
+\[
+  h(\alpha/\tau)>h(0)+c_1(\alpha/\tau)g_0.
+\]
+另一方面，由 Lipschitz 上界，
+\[
+  h(\alpha/\tau)
+  \le h(0)+(\alpha/\tau)g_0
+  +\frac{L}{2}(\alpha/\tau)^2\norm{p}^2.
+\]
+两式结合得
+\[
+  c_1(\alpha/\tau)g_0
+  <(\alpha/\tau)g_0
+  +\frac{L}{2}(\alpha/\tau)^2\norm{p}^2.
+\]
+由于 \(g_0<0\)，整理得
+\[
+  \alpha>
+  \frac{2\tau(1-c_1)(-g_0)}{L\norm{p}^2}
+  \ge
+  \frac{2\tau_1(1-c_1)(-g_0)}{L\norm{p}^2}.
+\]
+再由被接受的 Armijo 条件，
+\[
+  h(\alpha)-h(0)
+  \le c_1\alpha g_0
+  \le
+  -\frac{2c_1\tau_1(1-c_1)}{L}
+  \frac{g_0^2}{\norm{p}^2}.
+\]
+这给出了第一个 Byrd--Nocedal 不等式。
+
+再考虑弱 Wolfe 条件。由 Lipschitz 连续性，
+\[
+  |h'(\alpha)-h'(0)|\le L\alpha\norm{p}^2.
+\]
+曲率条件 \(h'(\alpha)\ge c_2h'(0)\) 给出
+\[
+  (1-c_2)(-g_0)
+  \le h'(\alpha)-h'(0)
+  \le L\alpha\norm{p}^2,
+\]
+因此
+\[
+  \alpha\ge
+  \frac{(1-c_2)(-g_0)}{L\norm{p}^2}.
+\]
+结合 Armijo 条件，
+\[
+  h(\alpha)-h(0)
+  \le c_1\alpha g_0
+  \le
+  -\frac{c_1(1-c_2)}{L}
+  \frac{g_0^2}{\norm{p}^2}.
+\]
+强 Wolfe 条件蕴含弱 Wolfe 条件，因此同样成立。
+\end{proof}
+
+\begin{Theorem}{Zoutendijk 条件}{}
+考虑线搜索迭代
+\[
+  x_{k+1}=x_k+\alpha_kp_k.
+\]
+设 \(f\in C^1\) 且有下界，\(p_k\) 是 \(f\) 在 \(x_k\) 处的下降方向，\(\alpha_k\) 满足 Byrd--Nocedal 条件，并且存在 \(\mu>0\)，使得
+\[
+  \norm{p_k}\ge\mu\norm{\grad f(x_k)}.
+\]
+记 \(\theta_k\) 为 \(p_k\) 与 \(-\grad f(x_k)\) 的夹角，即
+\[
+  \cos\theta_k
+  =
+  -\frac{\grad f(x_k)^\top p_k}
+  {\norm{\grad f(x_k)}\norm{p_k}}.
+\]
+则
+\[
+  \sum_{k=0}^{\infty}
+  \cos^2\theta_k\norm{\grad f(x_k)}^2<\infty.
+\]
+若直接使用 Wolfe 条件，则 NW06 的标准形式中不需要额外假设
+\(\norm{p_k}\ge\mu\norm{\grad f(x_k)}\)。
+\end{Theorem}
+
+\begin{proof}
+记 \(g_k=\grad f(x_k)\)。由于 \(p_k\) 是下降方向，\(g_k^\top p_k<0\)。由夹角定义，
+\[
+  -g_k^\top p_k
+  =\cos\theta_k\norm{g_k}\norm{p_k}.
+\]
+
+若第一个 Byrd--Nocedal 不等式成立，则
+\[
+\begin{aligned}
+  f(x_{k+1})-f(x_k)
+  &\le
+  -\chi_1\frac{(g_k^\top p_k)^2}{\norm{p_k}^2}  \\
+  &=
+  -\chi_1\cos^2\theta_k\norm{g_k}^2.
+\end{aligned}
+\]
+若第二个 Byrd--Nocedal 不等式成立，则利用
+\(\norm{p_k}\ge\mu\norm{g_k}\) 和 \(0\le\cos\theta_k\le1\)，得
+\[
+\begin{aligned}
+  f(x_{k+1})-f(x_k)
+  &\le \chi_2g_k^\top p_k  \\
+  &=
+  -\chi_2\cos\theta_k\norm{g_k}\norm{p_k}  \\
+  &\le
+  -\chi_2\mu\cos^2\theta_k\norm{g_k}^2.
+\end{aligned}
+\]
+因此存在 \(\eta>0\)，使得对所有 \(k\)，
+\[
+  f(x_{k+1})-f(x_k)
+  \le
+  -\eta\cos^2\theta_k\norm{\grad f(x_k)}^2.
+\]
+从 \(k=0\) 累加到 \(N\)，得到
+\[
+  \eta\sum_{k=0}^N
+  \cos^2\theta_k\norm{g_k}^2
+  \le f(x_0)-f(x_{N+1}).
+\]
+由于 \(f\) 有下界，右端关于 \(N\) 一致有界。令 \(N\to\infty\)，即得结论。
+\end{proof}
+
+\begin{Remark}{几类线搜索条件的作用}{}
+Armijo--Goldstein 条件和弱/强 Wolfe 条件便于实现；Byrd--Nocedal 条件更适合写收敛性定理，因为它能把可接受步长转化为可求和的下降估计。经典的 Curry--Altman 条件
+\[
+  \alpha=\min\{\alpha>0:h'(\alpha)=\mu h'(0)\},
+  \qquad \mu\in[0,1),
+\]
+以及 Goldstein 双边条件
+\[
+  h(0)+(1-c)\alpha h'(0)
+  \le h(\alpha)
+  \le h(0)+c\alpha h'(0),
+  \qquad c\in(0,1/2),
+\]
+也能推出类似的下降控制。
+\end{Remark}
+
+\subsection{多项式插值回溯}
+
+当某个试探步长不满足 Armijo 条件时，除了简单乘以 \(\rho\) 外，还可以用 \(h\) 的局部插值模型来选取下一个试探步长。这通常比固定比例回溯更自适应。
+
+\begin{Proposition}{二次与三次插值步长}{}
+利用 \(h(0)\)、\(h'(0)\) 和一个被拒绝的函数值 \(h(\alpha_1)\)，二次插值模型的极小点为
+\[
+  \alpha_+
+  =
+  \frac{-h'(0)\alpha_1^2}
+  {2\bigl(h(\alpha_1)-h(0)-h'(0)\alpha_1\bigr)}.
+\]
+
+利用两个被拒绝的函数值 \(h(\alpha_1)\)、\(h(\alpha_2)\)，三次插值模型的极小点为
+\[
+  \alpha_+
+  =
+  \frac{-b+\sqrt{b^2-3ah'(0)}}{3a},
+\]
+其中
+\[
+\begin{bmatrix}a\\ b\end{bmatrix}
+=
+\frac{1}{\alpha_1-\alpha_2}
+\begin{bmatrix}
+\alpha_1^{-2} & -\alpha_2^{-2}\\
+-\alpha_2\alpha_1^{-2} & \alpha_1\alpha_2^{-2}
+\end{bmatrix}
+\begin{bmatrix}
+h(\alpha_1)-h(0)-h'(0)\alpha_1\\
+h(\alpha_2)-h(0)-h'(0)\alpha_2
+\end{bmatrix}.
+\]
+实际使用时需要保护步长：
+\[
+  \alpha
+  =
+  \min\{\max\{\alpha_+,\tau_1\alpha_1\},\tau_2\alpha_1\}.
+\]
+\end{Proposition}
+
+\begin{proof}
+二次模型写作
+\[
+  q(\alpha)=h(0)+h'(0)\alpha+a\alpha^2.
+\]
+由插值条件 \(q(\alpha_1)=h(\alpha_1)\)，得
+\[
+  a
+  =
+  \frac{h(\alpha_1)-h(0)-h'(0)\alpha_1}{\alpha_1^2}.
+\]
+令 \(q'(\alpha)=h'(0)+2a\alpha=0\)，得到
+\[
+  \alpha_+
+  =
+  -\frac{h'(0)}{2a}
+  =
+  \frac{-h'(0)\alpha_1^2}
+  {2\bigl(h(\alpha_1)-h(0)-h'(0)\alpha_1\bigr)}.
+\]
+
+三次模型写作
+\[
+  q(\alpha)=h(0)+h'(0)\alpha+b\alpha^2+a\alpha^3.
+\]
+在 \(\alpha_1,\alpha_2\) 处的插值条件为
+\[
+  b\alpha_i^2+a\alpha_i^3
+  =
+  h(\alpha_i)-h(0)-h'(0)\alpha_i,\qquad i=1,2.
+\]
+解这个 \(2\times2\) 线性系统即可得到 \(a,b\) 的公式。再由
+\[
+  q'(\alpha)=h'(0)+2b\alpha+3a\alpha^2=0
+\]
+得到上面给出的正极小点公式。最后将其截断到
+\([\tau_1\alpha_1,\tau_2\alpha_1]\)，是为了避免新试探步长过小或过于接近刚被拒绝的步长。
+\end{proof}
+
+\begin{AlgorithmBox}{多项式插值回溯算法}{}
+给定初始步长 \(\alpha^{(0)}\)、参数 \(0<\tau_1\le\tau_2<1\)、\(h(0)\) 和 \(h'(0)\)。对 \(i=0,1,\ldots\)：
+\begin{enumerate}
+  \item 若
+  \[
+    h(\alpha^{(i)})
+    \le h(0)+c_1\alpha^{(i)}h'(0),
+  \]
+  则接受 \(\alpha^{(i)}\) 并停止。
+  \item 若 \(i=0\)，用二次插值公式计算 \(\tilde{\alpha}\)。
+  \item 若 \(i>0\)，用三次插值公式计算 \(\tilde{\alpha}\)。
+  \item 令
+  \[
+    \alpha^{(i+1)}
+    =
+    \min\{\max\{\tilde{\alpha},\tau_1\alpha^{(i)}\},
+    \tau_2\alpha^{(i)}\},
+  \]
+  继续试探。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\subsection{最速下降法}
+
+最速下降法（steepest descent method）在线搜索框架中取
+\[
+  p_k=-\grad f(x_k).
+\]
+它只需要一阶导数信息，形式简单，但在病态问题上可能非常慢。
+
+\begin{AlgorithmBox}{带线搜索的最速下降法}{}
+给定初始点 \(x_0\) 和初始试探步长。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 令
+  \[
+    p_k=-\grad f(x_k).
+  \]
+  \item 用满足 Byrd--Nocedal 条件的线搜索规则，或在相应假设下用 Armijo--Goldstein/Wolfe 规则，选取步长 \(\alpha_k\)。
+  \item 更新
+  \[
+    x_{k+1}=x_k-\alpha_k\grad f(x_k).
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+对最速下降方向，有 \(\cos\theta_k=1\)。因此在通常的有界性和 Lipschitz 梯度假设下，Zoutendijk 条件立即推出
+\[
+  \grad f(x_k)\to0.
+\]
+
+\begin{Theorem}{强凸水平集上的 R-线性局部收敛速度}{}
+设水平集
+\[
+  \mathcal{N}_{x_0}=\{x:f(x)\le f(x_0)\}
+\]
+是凸集。设 \(f\in C^2\)，并且存在常数 \(0<m\le M\)，使得对所有 \(x\in\mathcal{N}_{x_0}\)，
+\[
+  0<m\le \lambda_{\min}(\hess f(x))
+  \le \lambda_{\max}(\hess f(x))\le M.
+\]
+若 \(\{x_k\}\) 由带 Byrd--Nocedal 步长的最速下降法产生，且 \(x^\ast\) 是该水平集中的唯一极小点，则存在常数 \(\beta>0\)，使得
+\[
+  f(x_k)-f(x^\ast)
+  \le
+  \left(1-\beta\frac{m}{M}\right)^k
+  \bigl(f(x_0)-f(x^\ast)\bigr).
+\]
+\end{Theorem}
+
+\begin{proof}
+对最速下降方向 \(p_k=-g_k\)，其中 \(g_k=\grad f(x_k)\)。于是
+\[
+  g_k^\top p_k=-\norm{g_k}^2,\qquad
+  \norm{p_k}=\norm{g_k}.
+\]
+Byrd--Nocedal 条件给出某个 \(\eta>0\)，使得
+\[
+  f(x_{k+1})
+  \le f(x_k)-\eta\norm{g_k}^2.
+\]
+
+另一方面，\(\hess f(x)\succeq mI\) 表明 \(f\) 在该水平集上强凸。对极小点 \(x^\ast\)，有
+\[
+  f(x^\ast)
+  \ge
+  f(x_k)+g_k^\top(x^\ast-x_k)
+  +\frac{m}{2}\norm{x_k-x^\ast}^2.
+\]
+将右端关于 \(x^\ast-x_k\) 的二次函数最小化，可得
+\[
+  \norm{g_k}^2
+  \ge
+  2m\bigl(f(x_k)-f(x^\ast)\bigr).
+\]
+因此
+\[
+  f(x_{k+1})-f(x^\ast)
+  \le
+  (1-2m\eta)\bigl(f(x_k)-f(x^\ast)\bigr).
+\]
+若 Byrd--Nocedal 条件来自本讲前面的 Armijo--Goldstein 或 Wolfe 线搜索，则相应下降常数可选为与 \(1/M\) 同阶。把 \(2M\eta\) 记为正数 \(\beta\)，即得
+\[
+  f(x_k)-f(x^\ast)
+  \le
+  \left(1-\beta\frac{m}{M}\right)^k
+  \bigl(f(x_0)-f(x^\ast)\bigr).
+\]
+\end{proof}
+
+\begin{Theorem}{凸水平集上的次线性局部收敛速度}{}
+设 \(f\in C^2\)，\(\mathcal{N}_{x_0}\) 是凸集，并且存在常数 \(M>0\)，使得对所有 \(x\in\mathcal{N}_{x_0}\)，
+\[
+  0\le \lambda_{\min}(\hess f(x))
+  \le \lambda_{\max}(\hess f(x))\le M.
+\]
+若最速下降法使用 \(c_1=1/2\) 的 Armijo--Goldstein 条件或 \(c_1=1/2\) 的 Wolfe 条件，且 \(x^\ast\) 是一个极小点，则存在常数 \(\beta>0\)，使得
+\[
+  f(x_k)-f(x^\ast)
+  \le
+  \frac{\beta\norm{x_0-x^\ast}^2}{2k}.
+\]
+\end{Theorem}
+
+\begin{proof}
+由 Hessian 上界 \(\hess f(x)\preceq MI\) 和线搜索条件，可得到某个仅依赖线搜索参数的常数 \(\gamma>0\)，使得
+\[
+  f(x_{k+1})
+  \le
+  f(x_k)-\frac{\gamma}{2M}\norm{g_k}^2.
+\]
+这里 \(g_k=\grad f(x_k)\)。因为 \(c_1=1/2\)，Armijo 条件还给出
+\[
+  f(x_{k+1})\le f(x_k)-\frac{\alpha_k}{2}\norm{g_k}^2.
+\]
+又由于 \(f(x_{k+1})\ge f(x^\ast)\)，于是
+\[
+  \alpha_k\norm{g_k}^2\le 2\bigl(f(x_k)-f(x^\ast)\bigr).
+\]
+由凸性，
+\[
+  f(x_k)-f(x^\ast)
+  \le
+  g_k^\top(x_k-x^\ast)
+\]
+因此
+\[
+\begin{aligned}
+  \norm{x_{k+1}-x^\ast}^2
+  &=
+  \norm{x_k-x^\ast}^2
+  -2\alpha_k g_k^\top(x_k-x^\ast)
+  +\alpha_k^2\norm{g_k}^2  \\
+  &\le
+  \norm{x_k-x^\ast}^2
+  -2\alpha_k\bigl(f(x_k)-f(x^\ast)\bigr)
+  +\alpha_k^2\norm{g_k}^2
+  \le
+  \norm{x_k-x^\ast}^2.
+\end{aligned}
+\]
+所以 \(\norm{x_k-x^\ast}\le\norm{x_0-x^\ast}\)。若 \(x_0=x^\ast\)，结论显然；下面假设
+\(x_0\ne x^\ast\)。再由 Cauchy 不等式与凸性，
+\[
+  \norm{g_k}^2
+  \ge
+  \frac{(f(x_k)-f(x^\ast))^2}{\norm{x_0-x^\ast}^2}
+\]
+成立。记
+\[
+  \delta_k=f(x_k)-f(x^\ast),
+\]
+得到递推
+\[
+  \delta_{k+1}
+  \le
+  \delta_k
+  -\frac{\gamma}{2M\norm{x_0-x^\ast}^2}\delta_k^2.
+\]
+若正数列满足 \(\delta_{k+1}\le\delta_k-a\delta_k^2\)，则有
+\[
+  \frac{1}{\delta_{k+1}}
+  \ge
+  \frac{1}{\delta_k}+a.
+\]
+累加后得到 \(\delta_k=O(1/k)\)，即
+\[
+  f(x_k)-f(x^\ast)
+  \le
+  \frac{\beta\norm{x_0-x^\ast}^2}{2k}
+\]
+其中 \(\beta>0\) 吸收了线搜索和 Hessian 上界中的常数。
+\end{proof}
+
+\subsection{初始步长与 BB 规则}
+
+线搜索算法通常需要一个初始试探步长。NW06 中给出的常用启发式包括
+\[
+  \alpha_k^{(0)}
+  =
+  \alpha_{k-1}
+  \frac{\grad f(x_{k-1})^\top p_{k-1}}
+  {\grad f(x_k)^\top p_k},
+\]
+以及
+\[
+  \alpha_k^{(0)}
+  =
+  \frac{2\bigl(f(x_k)-f(x_{k-1})\bigr)}
+  {\grad f(x_{k-1})^\top p_{k-1}},
+\]
+实际实现中还会配合上下界保护。
+
+\subsubsection*{凸二次问题中的谱解释}
+
+考虑凸二次问题
+\[
+  f(x)=\frac12x^\top Ax,\qquad A\succ0.
+\]
+此时
+\[
+  g_k=\grad f(x_k)=Ax_k,
+\]
+并且最速下降更新给出
+\[
+  g_k=g_{k-1}-\alpha_{k-1}Ag_{k-1}.
+\]
+设 \(A\) 的特征值和单位特征向量分别为 \(\lambda_i\)、\(v_i\)，并写
+\[
+  g_k=\sum_i\mu_{k,i}v_i.
+\]
+则
+\[
+  \mu_{k,i}
+  =
+  \prod_{j=0}^{k-1}(1-\alpha_j\lambda_i)\mu_{0,i}.
+\]
+如果某一步满足 \(\alpha_j=1/\lambda_i\)，则第 \(i\) 个谱分量会从此被消去；如果所有步长都满足
+\[
+  \alpha_j<\frac{1}{\lambda_{\max}(A)},
+\]
+则每个谱分量都会无振荡地衰减。因此，理想的步长策略应当尽可能估计特征值倒数。有限记忆最速下降和 BB 步长都可以从这个角度理解。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/textbooks/nw06-fig-2-7-scaling.jpg}
+\caption{最速下降方向对缩放非常敏感：狭长等高线中负梯度方向会造成明显折返，而缩放较好的问题中方向更接近通向极小点。图源：NW06 Figure 2.7 \cite{nocedal_wright_2006}，由本地教材转写稿配图整理。}
+\label{fig:nw06-scaling-steepest-descent}
+\end{figure}
+
+\begin{Definition}{Barzilai--Borwein 步长}{}
+记
+\[
+  s_{k-1}=x_k-x_{k-1},\qquad
+  y_{k-1}=g_k-g_{k-1}.
+\]
+两个 Barzilai--Borwein 步长（BB step sizes）定义为
+\[
+  \alpha_k^{\mathrm{BB1}}
+  =
+  \frac{s_{k-1}^\top s_{k-1}}
+  {s_{k-1}^\top y_{k-1}},
+  \qquad
+  \alpha_k^{\mathrm{BB2}}
+  =
+  \frac{s_{k-1}^\top y_{k-1}}
+  {y_{k-1}^\top y_{k-1}}.
+\]
+对二次函数 \(y_{k-1}=As_{k-1}\)，有
+\[
+  \frac{1}{\lambda_{\max}(A)}
+  \le
+  \alpha_k^{\mathrm{BB2}}
+  \le
+  \alpha_k^{\mathrm{BB1}}
+  \le
+  \frac{1}{\lambda_{\min}(A)}.
+\]
+\end{Definition}
+
+\begin{proof}
+为简化记号，记 \(s=s_{k-1}\)、\(y=y_{k-1}=As\)。则
+\[
+  \alpha_k^{\mathrm{BB1}}
+  =
+  \frac{s^\top s}{s^\top As}
+  =
+  \frac{1}{(s^\top As)/(s^\top s)}.
+\]
+Rayleigh 商满足
+\[
+  \lambda_{\min}(A)
+  \le
+  \frac{s^\top As}{s^\top s}
+  \le
+  \lambda_{\max}(A),
+\]
+因此
+\[
+  \frac{1}{\lambda_{\max}(A)}
+  \le
+  \alpha_k^{\mathrm{BB1}}
+  \le
+  \frac{1}{\lambda_{\min}(A)}.
+\]
+
+另一方面，
+\[
+  \alpha_k^{\mathrm{BB2}}
+  =
+  \frac{s^\top As}{s^\top A^2s}.
+\]
+令 \(A=Q\Lambda Q^\top\)、\(u=Q^\top s\)，则
+\[
+  \alpha_k^{\mathrm{BB2}}
+  =
+  \frac{\sum_i\lambda_i u_i^2}
+  {\sum_i\lambda_i^2u_i^2}.
+\]
+由
+\[
+  \lambda_{\min}\lambda_i
+  \le
+  \lambda_i^2
+  \le
+  \lambda_{\max}\lambda_i
+\]
+可得
+\[
+  \frac{1}{\lambda_{\max}(A)}
+  \le
+  \alpha_k^{\mathrm{BB2}}
+  \le
+  \frac{1}{\lambda_{\min}(A)}.
+\]
+最后，由 Cauchy 不等式
+\[
+  (s^\top s)(s^\top A^2s)-(s^\top As)^2\ge0,
+\]
+除以正量 \((s^\top As)(s^\top A^2s)\)，得到
+\[
+  \alpha_k^{\mathrm{BB2}}\le\alpha_k^{\mathrm{BB1}}.
+\]
+\end{proof}
+
+\begin{Remark}{BB 步长的直观含义}{}
+\(\alpha_k^{\mathrm{BB1}}\) 可以看作与前一次位移相关的精确最速下降步长；\(\alpha_k^{\mathrm{BB2}}\) 则可看作在标量割线意义下最小化前一次梯度残差的步长。经验上，BB 步长会在特征值倒数尺度之间扫动，而不是一直停留在单一保守步长附近。自适应 BB 方法会根据最近迭代效果在 BB1、BB2 和保护步长之间切换。
+\end{Remark}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/2026_02_2/convex-quadratic-bb-nonmonotone.jpg}
+  \caption{凸二次问题上的 BB 型最速下降法可能使目标函数值非单调下降，但迭代点仍然趋向极小点。}
+\end{figure}
+
+对非线性问题，BB 公式中的分母不一定总为正，因此需要保护策略或 Wolfe 型步长来维持割线正性。实际中常用的补救办法是非单调线搜索（nonmonotone line search）。
+
+\begin{AlgorithmBox}{非单调 BB 线搜索}{}
+给定记忆长度 \(m>0\)、收缩因子 \(\rho\in(0,1)\)。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 令试探步长 \(\alpha_k=\alpha_k^{(0)}\)，例如取经过保护的 BB 步长。
+  \item 记 \(g_k=\grad f(x_k)\)，并令
+  \[
+    M_k=\max_{0\le j\le \min\{m-1,k\}} f(x_{k-j}).
+  \]
+  当
+  \[
+    f(x_k-\alpha_k g_k)>
+    M_k+c_1\alpha_k(-\norm{g_k}^2)
+  \]
+  时，令 \(\alpha_k\leftarrow\rho\alpha_k\)。
+  \item 更新
+  \[
+    x_{k+1}=x_k-\alpha_k g_k.
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{本讲复习重点}{}
+复习线搜索时应抓住五个核心点：
+\begin{itemize}
+  \item Armijo 条件保证足够下降，但单独使用可能接受过小步长；
+  \item Goldstein、弱 Wolfe 和强 Wolfe 条件用曲率条件控制步长不过小；
+  \item Zoutendijk 条件是全局收敛分析的主要桥梁；
+  \item 最速下降法方向简单，但在病态二次问题上可能沿窄谷锯齿振荡；
+  \item BB 步长利用相邻迭代的割线信息估计谱尺度，通常需要非单调线搜索保护。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+线搜索方法的关键不是每一步都让函数值下降，而是在下降量和移动尺度之间取得平衡。
+Armijo 类条件控制下降是否足够，Wolfe 类条件控制步长是否合理；Zoutendijk 定理则把这些局部
+步长规则连接到梯度趋零的全局结论。BB 步长说明即使在最速下降框架内，合适的尺度选择也能显著改变算法表现。
+\end{Remark}

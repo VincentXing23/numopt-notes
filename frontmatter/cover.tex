@@ -1,0 +1,44 @@
+\begin{titlepage}
+\thispagestyle{empty}
+\definecolor{CoverGold}{RGB}{205,158,82}
+\begin{tikzpicture}[remember picture, overlay]
+  \node[anchor=center, inner sep=0pt] at (current page.center) {
+    \includegraphics[width=\paperwidth,height=\paperheight]{figures/cover/modern-optimization-cover.png}
+  };
+
+  \fill[black, opacity=0.16] (current page.south west) rectangle (current page.north east);
+  \fill[MidnightBlue!80!black, opacity=0.58]
+    ([xshift=1.45cm,yshift=-5.15cm]current page.north west)
+    rectangle
+    ([xshift=13.6cm,yshift=-16.45cm]current page.north west);
+
+  \draw[CoverGold, line width=1.2pt]
+    ([xshift=2.15cm,yshift=-6.1cm]current page.north west) --
+    ([xshift=9.5cm,yshift=-6.1cm]current page.north west);
+  \draw[CoverGold!70, line width=0.45pt]
+    ([xshift=2.15cm,yshift=-15.2cm]current page.north west) --
+    ([xshift=12.2cm,yshift=-15.2cm]current page.north west);
+
+  \node[anchor=west, text=CoverGold!90, font=\sffamily\large\bfseries]
+    at ([xshift=2.15cm,yshift=-5.55cm]current page.north west)
+    {Graduate Course Notes};
+
+  \node[anchor=west, align=left, text=white, font=\sffamily\bfseries]
+    at ([xshift=2.1cm,yshift=-8.05cm]current page.north west)
+    {{\fontsize{34}{38}\selectfont Numerical}\\[0.12cm]
+     {\fontsize{34}{38}\selectfont Optimization}};
+
+  \node[anchor=west, align=left, text=white!78, font=\sffamily\large]
+    at ([xshift=2.18cm,yshift=-11.95cm]current page.north west)
+    {Methods, optimality, algorithms, and duality};
+
+  \node[anchor=west, text=white!88, font=\sffamily\Large]
+    at ([xshift=2.18cm,yshift=-14.25cm]current page.north west)
+    {Vincent};
+
+  \node[anchor=east, text=white!76, font=\sffamily\large]
+    at ([xshift=-2.0cm,yshift=1.65cm]current page.south east)
+    {\today};
+\end{tikzpicture}
+\vfill
+\end{titlepage}

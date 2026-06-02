@@ -1,0 +1,1203 @@
+\section[Lecture 9: 非光滑无约束优化 I]{Lecture 9: 非光滑无约束优化 I：次梯度与次微分}
+
+\begin{Remark}{来源与参考文献}{}
+本讲以 PPT \texttt{2026\_04\_1\_Slides\_Grad\_NumOpt} 为主线，进入非光滑无约束优化
+（unconstrained nonsmooth optimization）。本讲只讨论局部 Lipschitz 连续函数的一阶广义微分工具：
+凸次梯度、Clarke 广义方向导数、Clarke 广义次微分及其演算规则。凸次微分的基本性质主要参考
+Beck \cite[Ch.~3]{beck_2017}；Clarke 广义梯度和演算规则主要参考 Clarke
+\cite{clarke_1990}；凸函数局部 Lipschitz 性可参考 Bonnans--Shapiro
+\cite[Prop.~2.107]{bonnans_shapiro_2000}；集合值映射的半连续性背景可参考
+\cite{hosseini_pouryayevali_2011}。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_04\_1} 的主要内容：局部 Lipschitz 连续、Rademacher 定理的作用、
+凸次梯度和凸次微分、凸次微分的基本例子与最优性条件、Clarke 广义方向导数、Clarke 次微分、
+Clarke 正则性、集合值上半连续、Fréchet 次微分、limiting 次微分，以及这些广义次微分之间的
+常见包含关系。
+\end{Remark}
+
+\subsection{局部 Lipschitz 连续性}
+
+非光滑优化并不等于完全没有正则性。本讲的基本对象是局部 Lipschitz 连续函数；它允许
+\(|x|\)、\(\norm{x}_1\)、有限个光滑函数的最大值这类有折点的目标，同时排除过于奇异的震荡。
+
+\begin{Definition}{局部 Lipschitz 连续函数}{}
+函数 \(f:\R^n\to\R\) 称为局部 Lipschitz 连续（locally Lipschitz continuous），如果对任意紧集
+\(\mathcal{K}\subset\R^n\)，存在常数 \(L_{\mathcal{K}}\ge0\)，使得
+\[
+  |f(x)-f(y)|\le L_{\mathcal{K}}\norm{x-y},
+  \qquad \forall x,y\in\mathcal{K}.
+\]
+若存在同一个常数 \(L\ge0\) 使上述不等式对所有 \(x,y\in\R^n\) 成立，则称 \(f\) 是全局
+Lipschitz 连续。
+\end{Definition}
+
+\begin{Remark}{Rademacher 定理的作用}{}
+局部 Lipschitz 连续函数在 Lebesgue 测度意义下几乎处处可微。这一事实称为 Rademacher
+定理。它解释了为什么 Clarke 次微分可以由附近可微点的梯度极限来刻画：虽然目标函数在折点处不可微，
+但折点附近仍有足够多的可微点。
+\end{Remark}
+
+\subsection{凸次梯度与凸次微分}
+
+先从凸分析中的次梯度出发。这里的定义是全局支撑超平面定义，因此它天然适合凸函数；对一般非凸函数，
+这种次梯度集合可能为空。
+
+\begin{Definition}{凸次梯度}{}
+给定函数 \(f:\R^n\to\R\)。若向量 \(g\in\R^n\) 满足
+\[
+  f(y)\ge f(x)+g^\top(y-x),
+  \qquad \forall y\in\R^n,
+\]
+则称 \(g\) 是 \(f\) 在 \(x\) 处的次梯度（subgradient）。
+\end{Definition}
+
+\begin{Definition}{凸次微分}{}
+\(f\) 在 \(x\) 处所有次梯度组成的集合称为次微分（subdifferential），记为
+\[
+  \partial f(x)
+  =
+  \{g\in\R^n:
+  f(y)\ge f(x)+g^\top(y-x),\ \forall y\in\R^n\}.
+\]
+本讲中 \(\partial f(x)\) 默认表示凸次微分；Clarke 次微分会明确写成
+\(\partial_C f(x)\)。
+\end{Definition}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/textbooks/beck-fig-3-1-subgradient-underestimators.jpg}
+\caption{\(|x|\) 在 \(0\) 处的凸次梯度直观：任意 \(g\in[-1,1]\) 都给出一条全局仿射下界 \(g x\)，这正是次梯度不等式 \(f(y)\ge f(0)+g(y-0)\) 的几何含义。图源：Beck Figure 3.1 \cite{beck_2017}，由本地教材转写稿配图整理。}
+\label{fig:beck-subgradient-underestimators}
+\end{figure}
+
+\begin{Example}{光滑凸函数}{}
+若 \(f:\R^n\to\R\) 是 \(C^1\) 函数且凸，则
+\[
+  \partial f(x)=\{\nabla f(x)\},\qquad \forall x\in\R^n.
+\]
+这是凸函数一阶刻画
+\[
+  f(y)\ge f(x)+\nabla f(x)^\top(y-x)
+\]
+的直接结果。
+\end{Example}
+
+\begin{proof}[补充证明]
+由 \(f\) 凸且可微，凸函数的一阶不等式给出
+\[
+  f(y)\ge f(x)+\nabla f(x)^\top(y-x),\qquad \forall y\in\R^n,
+\]
+因此 \(\nabla f(x)\in\partial f(x)\)。反过来，若 \(g\in\partial f(x)\)，则对任意方向
+d 和任意 \(t>0\)，有
+\[
+  \frac{f(x+td)-f(x)}{t}\ge g^\top d.
+\]
+令 \(t\downarrow0\) 得 \(\nabla f(x)^\top d\ge g^\top d\)。把 \(d\) 换成 \(-d\) 得
+\(\nabla f(x)^\top d\le g^\top d\)。所以
+\[
+  (\nabla f(x)-g)^\top d=0,\qquad \forall d\in\R^n,
+\]
+从而 \(g=\nabla f(x)\)。这也就是 Beck Theorem 3.33 在有限值光滑凸函数情形下的证明。
+\end{proof}
+
+\begin{Example}{非凸光滑函数的凸次微分可能为空}{}
+取 \(f(x)=-\norm{x}^2\)。若某个 \(g\in\partial f(x)\)，则对任意 \(y\in\R^n\) 应有
+\[
+  -\norm{y}^2\ge -\norm{x}^2+g^\top(y-x).
+\]
+令 \(y=tu\)，其中 \(\norm{u}=1\) 且 \(t\to\infty\)，左端为 \(-t^2\)，右端只按 \(t\)
+线性增长，矛盾。因此 \(\partial f(x)=\emptyset\)。这个例子说明：全局支撑意义下的次梯度主要用于凸函数。
+\end{Example}
+
+\begin{Remark}{凸函数的局部 Lipschitz 性}{}
+若 \(f:\R^n\to\R\) 是有限值凸函数，则 \(f\) 在每个紧集上 Lipschitz 连续。更一般地，
+适当闭凸函数在其定义域内部局部 Lipschitz 连续；边界点附近则需要额外小心。
+\end{Remark}
+
+\begin{proof}[说明]
+有限值凸函数在 \(\R^n\) 上连续，并且在任意闭球 \(B(\bar{x},2r)\) 上有界。设
+\[
+  M=\sup_{z\in B(\bar{x},2r)}|f(z)|.
+\]
+若 \(x,y\in B(\bar{x},r)\)，\(x\ne y\)，令
+\[
+  z=x+\frac{r}{\norm{y-x}}(x-y).
+\]
+则 \(z\in B(\bar{x},2r)\)，且 \(x\) 是线段 \([y,z]\) 上的凸组合：
+\[
+  x=\theta y+(1-\theta)z,\qquad
+  \theta=\frac{r}{r+\norm{y-x}}.
+\]
+由凸性，
+\[
+  f(x)\le \theta f(y)+(1-\theta)f(z),
+\]
+从而
+\[
+  f(x)-f(y)\le \frac{1-\theta}{\theta}\bigl(f(z)-f(x)\bigr)
+  \le \frac{2M}{r}\norm{x-y}.
+\]
+交换 \(x,y\) 得到同样的反向估计，因此 \(f\) 在 \(B(\bar{x},r)\) 上 Lipschitz 连续。
+用有限个这样的球覆盖紧集即可得到紧集上的 Lipschitz 常数。
+\end{proof}
+
+\subsection{Clarke 广义方向导数与广义次微分}
+
+为处理非凸、非光滑但局部 Lipschitz 的目标函数，引入 Clarke 广义方向导数。它不是只看固定点
+\(x\) 上的一侧方向变化，而是允许基点 \(y\to x\) 同时扰动，从而获得对附近不可微行为更稳定的上包络。
+
+\begin{Definition}{Clarke 广义方向导数}{}
+设 \(f:\R^n\to\R\) 在 \(x\) 附近局部 Lipschitz 连续。\(f\) 在 \(x\) 处沿方向
+\(v\) 的 Clarke 广义方向导数（Clarke generalized directional derivative）定义为
+\[
+  f^\circ(x;v)
+  =
+  \limsup_{\substack{y\to x\\ t\downarrow0}}
+  \frac{f(y+tv)-f(y)}{t}.
+\]
+\end{Definition}
+
+\begin{Definition}{Clarke 广义次微分}{}
+设 \(f\) 在 \(x\) 附近局部 Lipschitz 连续。\(f\) 在 \(x\) 处的 Clarke 广义次微分
+（Clarke generalized subdifferential）定义为
+\[
+  \partial_C f(x)
+  =
+  \{g\in\R^n: f^\circ(x;v)\ge g^\top v,\ \forall v\in\R^n\}.
+\]
+任意 \(g\in\partial_C f(x)\) 称为 \(f\) 在 \(x\) 处的 Clarke 广义次梯度。
+\end{Definition}
+
+\begin{Remark}{与经典情形的一致性}{}
+若 \(f\in C^1\)，则
+\[
+  \partial_C f(x)=\{\nabla f(x)\}.
+\]
+若 \(f\) 是凸函数，则 Clarke 次微分与凸次微分一致：
+\[
+  \partial_C f(x)=\partial f(x).
+\]
+因此 \(\partial_C f(x)\) 可以看作是对光滑梯度和凸次梯度的共同推广。
+\end{Remark}
+
+\begin{Lemma}{\(f^\circ(x;v)\) 的基本性质}{}
+设 \(f\) 在 \(x\) 附近 Lipschitz 连续，Lipschitz 常数为 \(L\)。则：
+\begin{itemize}
+  \item \(v\mapsto f^\circ(x;v)\) 有限、正齐次且次可加，即
+  \[
+    f^\circ(x;\lambda v)=\lambda f^\circ(x;v)\quad(\lambda>0),
+    \qquad
+    f^\circ(x;v+w)\le f^\circ(x;v)+f^\circ(x;w).
+  \]
+  并且 \(|f^\circ(x;v)|\le L\norm{v}\)。
+  \item \(f^\circ(x;v)\) 作为 \((x,v)\) 的函数是上半连续的；固定 \(x\) 时，
+  它关于 \(v\) 是 Lipschitz 连续的，常数不超过 \(L\)。
+  \item 对任意 \(v\in\R^n\)，有
+  \[
+    f^\circ(x;-v)=(-f)^\circ(x;v).
+  \]
+\end{itemize}
+\end{Lemma}
+
+\begin{proof}
+由 Lipschitz 条件，
+\[
+  |f(y+tv)-f(y)|\le Lt\norm{v},
+\]
+故 \(|f^\circ(x;v)|\le L\norm{v}\)。若 \(\lambda>0\)，令 \(s=\lambda t\)，则
+\[
+\begin{aligned}
+  f^\circ(x;\lambda v)
+  &=
+  \limsup_{\substack{y\to x\\ t\downarrow0}}
+  \frac{f(y+t\lambda v)-f(y)}{t}  \\
+  &=
+  \lambda
+  \limsup_{\substack{y\to x\\ s\downarrow0}}
+  \frac{f(y+sv)-f(y)}{s}
+  =
+  \lambda f^\circ(x;v).
+\end{aligned}
+\]
+次可加性来自
+\[
+  f(y+t(v+w))-f(y)
+  =
+  f(y+t(v+w))-f(y+tv)+f(y+tv)-f(y),
+\]
+其中 \(y+tv\to x\)。除以 \(t\) 后取 \(\limsup\)，得
+\[
+  f^\circ(x;v+w)\le f^\circ(x;v)+f^\circ(x;w).
+\]
+于是
+\[
+  f^\circ(x;v)\le f^\circ(x;w)+L\norm{v-w},
+\]
+交换 \(v,w\) 得
+\[
+  |f^\circ(x;v)-f^\circ(x;w)|\le L\norm{v-w}.
+\]
+
+为证明关于 \((x,v)\) 的上半连续性，记
+\[
+  \Phi_\delta(x,v)
+  =
+  \sup\left\{
+  \frac{f(z+tv)-f(z)}{t}:
+  \norm{z-x}<\delta,\ 0<t<\delta
+  \right\}.
+\]
+则 \(f^\circ(x;v)=\inf_{\delta>0}\Phi_\delta(x,v)\)。若
+\((x_j,v_j)\to(x,v)\)，对任意固定 \(\delta>0\)，当 \(j\) 充分大时，
+\(\norm{z-x_j}<\delta/2\)、\(0<t<\delta/2\) 蕴含 \(\norm{z-x}<\delta\)，并且
+\[
+  \frac{f(z+tv_j)-f(z)}{t}
+  \le
+  \frac{f(z+tv)-f(z)}{t}+L\norm{v_j-v}.
+\]
+因此
+\[
+  \limsup_{j\to\infty}f^\circ(x_j;v_j)\le \Phi_\delta(x,v).
+\]
+令 \(\delta\downarrow0\) 得上半连续性。
+
+最后，令 \(z=y+tv\)，则
+\[
+\begin{aligned}
+  (-f)^\circ(x;v)
+  &=
+  \limsup_{\substack{y\to x\\ t\downarrow0}}
+  \frac{f(y)-f(y+tv)}{t}\\
+  &=
+  \limsup_{\substack{z\to x\\ t\downarrow0}}
+  \frac{f(z-tv)-f(z)}{t}
+  =
+  f^\circ(x;-v).
+\end{aligned}
+\]
+\end{proof}
+
+\begin{Definition}{上半连续与下半连续}{}
+实值函数 \(h:\R^n\to\R\) 在 \(x\) 处称为上半连续（upper semicontinuous），如果
+\[
+  \limsup_{y\to x}h(y)\le h(x).
+\]
+称为下半连续（lower semicontinuous），如果
+\[
+  \liminf_{y\to x}h(y)\ge h(x).
+\]
+\end{Definition}
+
+\begin{Lemma}{Clarke 次微分的基本性质}{}
+设 \(f\) 在 \(x\) 附近 Lipschitz 连续，Lipschitz 常数为 \(L\)。则：
+\begin{itemize}
+  \item \(\partial_C f(x)\) 是非空、凸、紧的集合；
+  \item 对每个 \(w\in\partial_C f(x)\)，有 \(\norm{w}\le L\)；
+  \item 对任意 \(v\in\R^n\)，有支撑函数表示
+  \[
+    f^\circ(x;v)=\max_{w\in\partial_C f(x)} w^\top v.
+  \]
+\end{itemize}
+\end{Lemma}
+
+\begin{proof}
+令 \(q(v)=f^\circ(x;v)\)。由广义方向导数的基本性质，\(q\) 是有限的次线性函数。由定义
+\[
+  \partial_C f(x)=\{w:w^\top v\le q(v),\ \forall v\in\R^n\}.
+\]
+它是闭半空间的交，因此闭且凸。若 \(w\in\partial_C f(x)\)，取 \(v=w\)，得
+\[
+  \norm{w}^2\le q(w)\le L\norm{w},
+\]
+所以 \(\norm{w}\le L\)。
+
+非空性由下一条有限维 Hahn--Banach 延拓结论得到。取 \(\mathcal{N}=\{0\}\) 和零线性泛函，Hahn--Banach
+延拓给出全空间线性泛函 \(\psi(v)=w^\top v\le q(v)\)，于是
+\(w\in\partial_C f(x)\)。有限维中闭且有界即紧。
+
+对任意 \(v\)，定义已经给出
+\[
+  \max_{w\in\partial_C f(x)}w^\top v\le q(v).
+\]
+若 \(v\ne0\)，在 \(\mathcal{N}=\{av:a\in\R\}\) 上定义
+\[
+  \phi(av)=a q(v).
+\]
+当 \(a\ge0\) 时，\(\phi(av)=q(av)\)；当 \(a<0\) 时，由
+\(q(v)+q(-v)\ge q(0)=0\) 得 \(\phi(av)\le q(av)\)。由有限维 Hahn--Banach 延拓结论可延拓为
+\(\psi(z)=w^\top z\le q(z)\)，且 \(w^\top v=q(v)\)。故
+\[
+  \max_{w\in\partial_C f(x)}w^\top v\ge q(v).
+\]
+\(v=0\) 时结论显然。支撑函数表示得证。
+\end{proof}
+
+\begin{Lemma}{Hahn--Banach 延拓定理的有限维形式}{}
+设 \(q:\R^n\to\R\) 正齐次且次可加。若 \(\mathcal{N}\subset\R^n\) 是线性子空间，
+\(\phi:\mathcal{N}\to\R\) 是线性映射，并且
+\[
+  \phi(y)\le q(y),\qquad \forall y\in\mathcal{N},
+\]
+则存在 \(\psi:\R^n\to\R\) 线性，使得
+\[
+  \psi|_{\mathcal{N}}=\phi,\qquad
+  \psi(x)\le q(x),\quad \forall x\in\R^n.
+\]
+\end{Lemma}
+
+\begin{proof}
+若 \(\mathcal{N}\ne\R^n\)，取 \(z\notin\mathcal{N}\)，并把延拓写成
+\[
+  \tilde{\phi}(y+az)=\phi(y)+ac.
+\]
+需要选择 \(c\) 使 \(\tilde{\phi}(y+az)\le q(y+az)\)。这等价于
+\[
+  \sup_{u\in\mathcal{N}}\{\phi(u)-q(u-z)\}
+  \le c\le
+  \inf_{y\in\mathcal{N}}\{q(y+z)-\phi(y)\}.
+\]
+区间非空，因为对任意 \(u,y\in\mathcal{N}\)，
+\[
+  \phi(u)+\phi(y)=\phi(u+y)\le q(u+y)\le q(u-z)+q(y+z).
+\]
+于是可延拓一维并保持被 \(q\) 支配。有限维中重复有限次即可得到全空间上的 \(\psi\)。
+\end{proof}
+
+\begin{Remark}{Hahn--Banach 在 Clarke 次微分基本性质中的用法}{}
+若 \(\mathcal{N}=\{0\}\)，定理说明任意次线性函数都支配某个全空间线性函数，这给出
+\(\partial_C f(x)\neq\emptyset\)。若要证明给定方向 \(v\) 上的最大值公式，可在
+\(\mathcal{N}=\{av:a\in\R\}\) 上定义线性函数，使其在 \(v\) 方向达到 \(f^\circ(x;v)\)，再延拓到全空间。
+\end{Remark}
+
+\subsection{Clarke 次微分演算}
+
+下面的规则是后续非光滑算法中构造广义梯度、验证驻点条件和分析模型函数的基础。一般非光滑非凸情形下，
+许多规则只有包含关系；当函数具有正则性时，包含关系才可加强为等式。
+
+\begin{Lemma}{线性组合与极值必要条件}{}
+设相关函数在 \(x\) 附近局部 Lipschitz 连续。则：
+\begin{itemize}
+  \item 对任意标量 \(a\)，
+  \[
+    \partial_C(af)(x)=a\,\partial_C f(x).
+  \]
+  \item 若 \(f\) 在 \(x\) 处取得局部极小值或局部极大值，则
+  \[
+    0\in\partial_C f(x).
+  \]
+  \item 对有限和有
+  \[
+    \partial_C\Bigl(\sum_i f_i\Bigr)(x)
+    \subseteq
+    \sum_i\partial_C f_i(x).
+  \]
+  若除至多一个 \(f_i\) 外其余 \(f_i\) 都在 \(x\) 附近连续可微，则上式取等号。
+\end{itemize}
+\end{Lemma}
+
+\begin{proof}
+若 \(a>0\)，则 \((af)^\circ(x;v)=a f^\circ(x;v)\)，故
+\(\partial_C(af)(x)=a\partial_C f(x)\)。若 \(a<0\)，由
+\((-f)^\circ(x;v)=f^\circ(x;-v)\) 得
+\(\partial_C(-f)(x)=-\partial_C f(x)\)，从而负数情形成立。\(a=0\) 显然。
+
+若 \(x\) 是局部极小点，则对任意 \(v\)，取 \(y=x\) 得
+\[
+  f^\circ(x;v)\ge
+  \limsup_{t\downarrow0}\frac{f(x+tv)-f(x)}{t}\ge0,
+\]
+故 \(0\in\partial_C f(x)\)。局部极大点对 \(-f\) 应用同一结论。
+
+对两个函数，差商分解给出
+\[
+  (f_1+f_2)^\circ(x;v)\le f_1^\circ(x;v)+f_2^\circ(x;v).
+\]
+设 \(K_i=\partial_C f_i(x)\)。由 Clarke 次微分的支撑函数表示，右端是 \(K_1+K_2\) 的支撑函数。若
+\(\xi\in\partial_C(f_1+f_2)(x)\)，则
+\[
+  \xi^\top v\le \max_{\eta\in K_1+K_2}\eta^\top v,\qquad \forall v.
+\]
+分离定理推出 \(\xi\in K_1+K_2\)。有限和由归纳得到。若 \(h\) 在 \(x\) 附近 \(C^1\)，则
+\[
+  (f+h)^\circ(x;v)=f^\circ(x;v)+\nabla h(x)^\top v,
+\]
+所以
+\[
+  \partial_C(f+h)(x)=\partial_C f(x)+\nabla h(x).
+\]
+逐个合并光滑项即得等式情形。
+\end{proof}
+
+\begin{Remark}{局部极大值也给出 \(0\in\partial_C f(x)\)}{}
+这是 Clarke 次微分与凸次微分的一个重要差别。凸次微分主要编码全局下支撑，因此自然对应凸最小化；
+Clarke 次微分由附近斜率的凸包给出，局部极大和局部极小都会使所有方向的一阶上包络包含零。
+\end{Remark}
+
+\begin{Definition}{Clarke 正则函数}{}
+函数 \(f\) 称为在 \(x\) 处正则（regular），如果：
+\begin{itemize}
+  \item 对任意 \(v\in\R^n\)，单侧方向导数
+  \[
+    f'(x;v)=\lim_{t\downarrow0}\frac{f(x+tv)-f(x)}{t}
+  \]
+  存在；
+  \item 对任意 \(v\in\R^n\)，有
+  \[
+    f'(x;v)=f^\circ(x;v).
+  \]
+\end{itemize}
+\end{Definition}
+
+\begin{Lemma}{正则函数的基本来源}{}
+以下结论成立：
+\begin{itemize}
+  \item 若 \(f\) 在 \(x\) 的邻域内 \(C^1\)，则 \(f\) 在 \(x\) 处正则；
+  \item 若 \(f\) 是凸函数，则 \(f\) 在每个点处正则；
+  \item 若 \(f_i\) 都在 \(x\) 处正则且 \(s_i\ge0\)，则有限非负线性组合
+  \[
+    \sum_i s_if_i
+  \]
+  在 \(x\) 处正则。
+\end{itemize}
+\end{Lemma}
+
+\begin{proof}
+若 \(f\) 在 \(x\) 附近 \(C^1\)，则
+\[
+  f^\circ(x;v)=\nabla f(x)^\top v=f'(x;v).
+\]
+若 \(f\) 是凸函数，则一维限制 \(t\mapsto f(x+tv)\) 是凸函数，右导数存在；凸函数差商的单调性和局部
+Lipschitz 性给出
+\[
+  f^\circ(x;v)=f'(x;v).
+\]
+若 \(f_i\) 正则且 \(s_i\ge0\)，则
+\[
+  \Bigl(\sum_i s_if_i\Bigr)'(x;v)=\sum_i s_i f_i'(x;v)
+  =
+  \sum_i s_i f_i^\circ(x;v).
+\]
+和规则包含给出 Clarke 导数不超过右端，而 Clarke 导数总不小于普通方向导数，故等号成立。
+\end{proof}
+
+\begin{Lemma}{正则函数的和规则等式}{}
+若 \(s_i\ge0\)，且每个 \(f_i\) 都在 \(x\) 处正则，则
+\[
+  \partial_C\Bigl(\sum_i s_if_i\Bigr)(x)
+  =
+  \sum_i s_i\partial_C f_i(x).
+\]
+\end{Lemma}
+
+\begin{proof}
+由正则函数的基本来源，
+\[
+  \Bigl(\sum_i s_if_i\Bigr)^\circ(x;v)
+  =
+  \sum_i s_i f_i^\circ(x;v).
+\]
+右端正是集合 \(\sum_i s_i\partial_C f_i(x)\) 的支撑函数。支撑函数唯一决定闭凸紧集，
+故次微分等式成立。
+\end{proof}
+
+\begin{Theorem}{Clarke 中值定理}{}
+设 \(x,y\in\R^n\)，且 \(f\) 在包含线段 \([x,y]\) 的开集上 Lipschitz 连续。则存在
+\(u\in(x,y)\) 和 \(\xi\in\partial_C f(u)\)，使得
+\[
+  f(y)-f(x)=\xi^\top(y-x).
+\]
+\end{Theorem}
+
+\begin{proof}
+令 \(d=y-x\)。若 \(d=0\)，结论平凡。下面假设 \(d\ne0\)，并定义一维 Lipschitz 函数
+\[
+  \varphi(t)=f(x+td),\qquad t\in[0,1].
+\]
+记
+\[
+  a=\varphi(1)-\varphi(0)=f(y)-f(x),
+  \qquad
+  \psi(t)=\varphi(t)-at.
+\]
+则 \(\psi(0)=\psi(1)\)。若 \(\psi\) 不恒定，则它在 \((0,1)\) 内取得严格局部最大值或严格局部最小值；
+若 \(\psi\) 恒定，则任取 \(u\in(x,y)\) 对应的内部参数也为局部极值点。于是存在
+\(\tau\in(0,1)\) 使
+\[
+  0\in\partial_C\psi(\tau).
+\]
+由线性组合规则中的光滑平移结论，
+\[
+  \partial_C\psi(\tau)=\partial_C\varphi(\tau)-a,
+\]
+故 \(a\in\partial_C\varphi(\tau)\)。
+
+对 \(\varphi=f\circ \ell\)，其中 \(\ell(t)=x+td\)，应用 Clarke 链式法则的光滑内映射情形，
+\[
+  \partial_C\varphi(\tau)
+  \subseteq
+  \{\xi^\top d:\xi\in\partial_C f(x+\tau d)\}.
+\]
+因此存在 \(\xi\in\partial_C f(x+\tau d)\)，使得
+\[
+  f(y)-f(x)=a=\xi^\top d=\xi^\top(y-x).
+\]
+取 \(u=x+\tau d\in(x,y)\) 即得结论。
+\end{proof}
+
+\begin{Theorem}{Clarke 链式法则}{}
+设 \(g:\R^m\to\R\)，\(h:\R^n\to\R^m\)，\(F=g\circ h\)。记
+\[
+  h(x)=(h_1(x),\ldots,h_m(x)).
+\]
+若每个 \(h_i\) 在 \(x\) 附近 Lipschitz 连续，且 \(g\) 在 \(h(x)\) 附近 Lipschitz 连续，则
+\[
+  \partial_C F(x)
+  \subseteq
+  \overline{\operatorname{conv}}
+  \left\{
+    \sum_{i=1}^m \alpha_i v_i:
+    \alpha\in\partial_C g(h(x)),\ 
+    v_i\in\partial_C h_i(x)
+  \right\}.
+\]
+在下列常见情形下可得到等式：
+\begin{itemize}
+  \item \(g\) 在 \(h(x)\) 处正则、每个 \(h_i\) 在 \(x\) 处正则，且每个
+  \(\alpha\in\partial_C g(h(x))\) 的分量非负；
+  \item \(g\) 在 \(h(x)\) 附近 \(C^1\)，且外层为一元复合；
+  \item \(g\) 在 \(h(x)\) 处正则，且 \(h\) 在 \(x\) 附近 \(C^1\)。
+\end{itemize}
+\end{Theorem}
+
+\begin{proof}[证明说明]
+一般链式法则的完整证明见 Clarke \cite[Thm.~2.3.9]{clarke_1990}。这里说明其核心逻辑和最常用的
+光滑内映射情形。由 Rademacher 定理，局部 Lipschitz 函数几乎处处可微。梯度极限刻画表明
+Clarke 次微分等于附近可微点梯度极限的闭凸包。若 \(h\) 在 \(x\) 附近 \(C^1\)，则在
+\(g\) 可微且 \(h(x_j)\to h(x)\) 的点列上有普通链式法则
+\[
+  \nabla(g\circ h)(x_j)=\nabla h(x_j)^\top\nabla g(h(x_j)).
+\]
+令 \(x_j\to x\)，取所有可能梯度极限并作闭凸包，得到
+\[
+  \partial_C(g\circ h)(x)
+  \subseteq
+  \nabla h(x)^\top \partial_C g(h(x)).
+\]
+若 \(g\) 在 \(h(x)\) 处正则，则方向导数和 Clarke 导数一致，支撑函数也一致，从而上述包含可加强为等式。
+
+对于一般 Lipschitz 内映射 \(h=(h_1,\ldots,h_m)\)，同一思路把普通链式法则中的
+\(\nabla h_i(x_j)\) 和 \(\nabla g(h(x_j))\) 分别替换为各自的梯度极限集合；闭凸化之后得到定理中的包含式。
+等号情形需要正则性保证普通方向导数与 Clarke 导数无间隙，并需要非负分量假设来避免负系数数乘时的方向反转。
+\end{proof}
+
+\begin{Remark}{光滑内映射的简化形式}{}
+若 \(h\) 在 \(x\) 处 \(C^1\)，则链式法则常写成
+\[
+  \partial_C(g\circ h)(x)
+  \subseteq
+  \nabla h(x)^\top\partial_C g(h(x)).
+\]
+当 \(g\) 在 \(h(x)\) 处正则时，上述包含可取等号。完整版本见 Clarke
+\cite[Thm.~2.3.9]{clarke_1990}。
+\end{Remark}
+
+\begin{Lemma}{逐点最大值规则}{}
+设 \(f_1,\ldots,f_m\) 都在 \(x\) 附近 Lipschitz 连续，并令
+\[
+  f(x)=\max_{1\le i\le m} f_i(x),
+  \qquad
+  I(x)=\{i:f_i(x)=f(x)\}.
+\]
+则
+\[
+  \partial_C f(x)
+  \subseteq
+  \operatorname{conv}\{\partial_C f_i(x):i\in I(x)\}.
+\]
+若所有 \(i\in I(x)\) 对应的 \(f_i\) 都在 \(x\) 处正则，则等号成立，且 \(f\) 在
+\(x\) 处正则。
+\end{Lemma}
+
+\begin{proof}
+由于 \(I(x)\) 是有限集合，存在 \(x\) 的邻域使得所有非活动指标 \(j\notin I(x)\) 仍满足
+\[
+  f_j(z)<\max_{i\in I(x)} f_i(z)
+\]
+事实上，若 \(\delta_j=f(x)-f_j(x)>0\)，由连续性可在足够小的邻域中保持至少
+\(\delta_j/2\) 的间隔。因此在计算 Clarke 导数时只需保留活动指标。
+对任意 \(v\)，有
+\[
+  f^\circ(x;v)
+  \le
+  \max_{i\in I(x)} f_i^\circ(x;v).
+\]
+由 Clarke 次微分的支撑函数表示，
+\[
+  f_i^\circ(x;v)=\max_{\xi_i\in\partial_C f_i(x)}\xi_i^\top v.
+\]
+于是
+\[
+  f^\circ(x;v)
+  \le
+  \max_{\xi\in \operatorname{conv}\{\partial_C f_i(x):i\in I(x)\}}\xi^\top v.
+\]
+设
+\[
+  K=\operatorname{conv}\{\partial_C f_i(x):i\in I(x)\}.
+\]
+若 \(\xi\in\partial_C f(x)\)，则 \(\xi^\top v\le f^\circ(x;v)\le \max_{\eta\in K}\eta^\top v\)
+对所有 \(v\) 成立。由于 \(K\) 是闭凸紧集，分离定理推出 \(\xi\in K\)，即得到包含关系。
+
+若每个活动 \(f_i\) 在 \(x\) 处正则，则有限最大值的单侧方向导数存在，且
+\[
+  f'(x;v)=\max_{i\in I(x)} f_i'(x;v)
+  =
+  \max_{i\in I(x)} f_i^\circ(x;v).
+\]
+同时 \(f^\circ(x;v)\ge f'(x;v)\)，结合上面已证的反向不等式可得
+\[
+  f^\circ(x;v)
+  =
+  \max_{i\in I(x)} f_i^\circ(x;v)
+  =
+  \max_{\xi\in K}\xi^\top v.
+\]
+支撑函数相同，故 \(\partial_C f(x)=K\)，并且 \(f^\circ=f'\)，即 \(f\) 正则。
+\end{proof}
+
+\begin{Example}{最大函数的 Clarke 次微分}{}
+令 \(f(x)=\max\{x_1,\ldots,x_n\}\)。设
+\[
+  I(x)=\{i:x_i=f(x)\}.
+\]
+因为每个 \(f_i(x)=x_i\) 光滑且 \(\nabla f_i(x)=e_i\)，由最大值规则得到
+\[
+  \partial_C f(x)=\operatorname{conv}\{e_i:i\in I(x)\}.
+\]
+特别地，在所有分量同为最大值的点，Clarke 次微分是对应标准基向量的凸包。
+\end{Example}
+
+\begin{proof}[验证]
+这里 \(f_i(x)=x_i\) 都是光滑函数，\(\partial_C f_i(x)=\{e_i\}\)。代入逐点最大值规则立刻得到
+\[
+  \partial_C f(x)=\operatorname{conv}\{e_i:i\in I(x)\}.
+\]
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \draw[->] (-0.25,0) -- (2.1,0) node[right] {\(\xi_1\)};
+  \draw[->] (0,-0.25) -- (0,2.1) node[above] {\(\xi_2\)};
+  \fill (1,0) circle (1.6pt) node[below] {\(e_1\)};
+  \fill (0,1) circle (1.6pt) node[left] {\(e_2\)};
+  \draw[very thick, blue!70!black] (1,0) -- (0,1);
+  \fill[blue!70!black] (0.5,0.5) circle (1.5pt)
+    node[above right] {\(\operatorname{conv}\{e_1,e_2\}\)};
+  \fill[red!70!black] (0,0) circle (1.4pt) node[below left] {\(0\)};
+  \draw[dashed, red!60!black] (0,0) -- (0.5,0.5)
+    node[midway,right] {最小范数点};
+\end{tikzpicture}
+\caption{有限最大值在两个活动分支处的 Clarke 次微分是活动梯度的凸包。梯度采样方法中常用该凸包到原点的最小范数点来构造下降方向；示意图根据 Clarke 次微分的凸包公式绘制 \cite{clarke_1990}。}
+\label{fig:clarke-active-gradient-hull}
+\end{figure}
+
+\begin{Example}{作业型例题：最大函数与复合范数的 Clarke 次微分}{}
+以下三类计算在作业和考试中很常见，核心做法是先识别光滑部分、活动最大值指标和范数在零点处的次微分。
+
+\textnormal{(1)} 设
+\[
+  f(x,y)=\max\{|x|+y^2+1,\ (x+1)^2-y^2\}.
+\]
+在点 \((1,1)\) 处，两个分支函数都取值 \(3\)，因此都是活动函数。由于 \(x=1\) 附近
+\(|x|\) 可写成 \(x\)，两个活动函数在该点都光滑，且
+\[
+  \nabla(|x|+y^2+1)\big|_{(1,1)}
+  =
+  \begin{bmatrix}1\\2\end{bmatrix},
+  \qquad
+  \nabla((x+1)^2-y^2)\big|_{(1,1)}
+  =
+  \begin{bmatrix}4\\-2\end{bmatrix}.
+\]
+由最大值规则，
+\[
+  \partial_C f(1,1)
+  =
+  \operatorname{conv}
+  \left\{
+    \begin{bmatrix}1\\2\end{bmatrix},
+    \begin{bmatrix}4\\-2\end{bmatrix}
+  \right\}.
+\]
+取 \(d=(-1,0)^\top\)，则
+\[
+  f^\circ((1,1);d)
+  =
+  \max\{-1,-4\}
+  =
+  -1<0,
+\]
+所以 \(d\) 是 Clarke 意义下的下降方向；直接代入也可验证
+\[
+  f((1,1)+td)<f(1,1),\qquad 0<t<1.
+\]
+
+\textnormal{(2)} 设
+\[
+  f(x)=\norm{Bx-b}_2^2+\norm{Ax}_1,
+  \qquad A\in\R^{m\times n},\ B\in\R^{p\times n}.
+\]
+光滑部分的梯度为 \(2B^\top(Bx-b)\)。记 \(z=Ax\)，则
+\[
+  \partial_C\norm{z}_1
+  =
+  \left\{
+    \eta\in\R^m:
+    \eta_i=
+    \begin{cases}
+      \operatorname{sign}(z_i), & z_i\ne0,\\
+      s_i,\ s_i\in[-1,1], & z_i=0.
+    \end{cases}
+  \right\}.
+\]
+由光滑加法规则和仿射复合规则，
+\[
+  \partial_C f(x)
+  =
+  2B^\top(Bx-b)
+  +
+  A^\top
+  \left\{
+    \eta\in\R^m:
+    \eta_i=
+    \begin{cases}
+      \operatorname{sign}((Ax)_i), & (Ax)_i\ne0,\\
+      s_i,\ s_i\in[-1,1], & (Ax)_i=0.
+    \end{cases}
+  \right\}.
+\]
+
+\textnormal{(3)} 设
+\[
+  f(x)=\norm{Ax+b}_2,\qquad A\in\R^{m\times n},\ b\in\R^m.
+\]
+记 \(r=Ax+b\)。欧氏范数在非零点处光滑，在零点处的 Clarke 次微分为单位球，因此
+\[
+  \partial_C f(x)
+  =
+  \begin{cases}
+    \left\{A^\top\dfrac{Ax+b}{\norm{Ax+b}_2}\right\}, & Ax+b\ne0,\\[1em]
+    \{A^\top w:w\in\R^m,\ \norm{w}_2\le1\}, & Ax+b=0.
+  \end{cases}
+\]
+\end{Example}
+
+\begin{Remark}{负次梯度不一定是下降方向}{}
+对光滑函数，若 \(\nabla f(x)\ne0\)，则 \(-\nabla f(x)\) 是下降方向。但非光滑情形不能把
+任意 Clarke 次梯度的负方向都当作下降方向。例如 \(f(t)=|t|\) 在 \(0\) 处满足
+\[
+  \partial_C f(0)=[-1,1].
+\]
+取 \(g=1\in\partial_C f(0)\)，方向 \(d=-g=-1\) 给出
+\[
+  f(0+\alpha d)=\alpha>0=f(0),\qquad \alpha>0.
+\]
+所以 \(-g\) 不是下降方向。若要构造 Clarke 最速下降方向，应使用次微分集合中离原点最近的点，
+这正是下一讲梯度采样方法的几何动机。
+\end{Remark}
+
+\begin{Lemma}{乘积规则}{}
+设 \(f_1,f_2\) 在 \(x\) 附近 Lipschitz 连续。则
+\[
+  \partial_C(f_1f_2)(x)
+  \subseteq
+  f_2(x)\partial_C f_1(x)+f_1(x)\partial_C f_2(x).
+\]
+若 \(f_1(x)\ge0\)、\(f_2(x)\ge0\)，且 \(f_1,f_2\) 都在 \(x\) 处正则，则取等号，并且
+\(f_1f_2\) 在 \(x\) 处正则。
+\end{Lemma}
+
+\begin{proof}
+令 \(h(x)=(f_1(x),f_2(x))\)，\(g(a,b)=ab\)。由于 \(g\) 光滑，
+\[
+  \nabla g(a,b)=(b,a)^\top.
+\]
+由 Clarke 链式法则，
+\[
+  \partial_C(g\circ h)(x)
+  \subseteq
+  f_2(x)\partial_C f_1(x)+f_1(x)\partial_C f_2(x),
+\]
+即得到乘积规则的包含关系。
+
+若 \(f_1(x)\ge0\)、\(f_2(x)\ge0\) 且 \(f_1,f_2\) 在 \(x\) 处正则，则普通方向导数满足
+\[
+  (f_1f_2)'(x;v)
+  =
+  f_2(x)f_1'(x;v)+f_1(x)f_2'(x;v).
+\]
+正则性给出 \(f_i'(x;v)=f_i^\circ(x;v)\)。由于两个系数非负，
+\[
+\begin{aligned}
+  (f_1f_2)'(x;v)
+  &=
+  f_2(x)f_1^\circ(x;v)+f_1(x)f_2^\circ(x;v)\\
+  &=
+  \max_{\xi\in f_2(x)\partial_C f_1(x)+f_1(x)\partial_C f_2(x)}
+  \xi^\top v.
+\end{aligned}
+\]
+Clarke 导数总不小于普通方向导数，而前半部分已给出相反方向的支撑函数上界，所以两者相等。
+因此 \(f_1f_2\) 正则，且次微分等式成立。
+\end{proof}
+
+\begin{Lemma}{商规则}{}
+设 \(f_1,f_2\) 在 \(x\) 附近 Lipschitz 连续，且 \(f_2(x)\neq0\)。则
+\[
+  \partial_C\left(\frac{f_1}{f_2}\right)(x)
+  \subseteq
+  \frac{
+    f_2(x)\partial_C f_1(x)-f_1(x)\partial_C f_2(x)
+  }{f_2(x)^2}.
+\]
+若 \(f_1(x)\ge0\)、\(f_2(x)>0\)，且 \(f_1\) 与 \(-f_2\) 都在 \(x\) 处正则，则取等号，
+并且 \(f_1/f_2\) 在 \(x\) 处正则。
+\end{Lemma}
+
+\begin{proof}
+先考虑倒数函数 \(\rho(t)=1/t\)。在 \(f_2(x)\ne0\) 时，\(\rho\) 在 \(f_2(x)\) 附近光滑，
+因此由链式法则
+\[
+  \partial_C\left(\frac{1}{f_2}\right)(x)
+  \subseteq
+  -\frac{1}{f_2(x)^2}\partial_C f_2(x).
+\]
+再将乘积规则应用于
+\[
+  \frac{f_1}{f_2}=f_1\cdot \frac1{f_2}
+\]
+得
+\[
+  \partial_C\left(\frac{f_1}{f_2}\right)(x)
+  \subseteq
+  \frac{1}{f_2(x)}\partial_C f_1(x)
+  -
+  \frac{f_1(x)}{f_2(x)^2}\partial_C f_2(x),
+\]
+即所需包含式。
+
+若 \(f_1(x)\ge0\)、\(f_2(x)>0\)，且 \(f_1\) 与 \(-f_2\) 正则，则
+\[
+  \left(\frac{f_1}{f_2}\right)'(x;v)
+  =
+  \frac{f_2(x)f_1'(x;v)-f_1(x)f_2'(x;v)}{f_2(x)^2}.
+\]
+这里 \(-f_2\) 正则等价于 \((-f_2)'(x;v)=(-f_2)^\circ(x;v)\)，从而负号对应的项仍可用支撑函数表示。
+由于 \(f_1(x)\ge0\)、\(f_2(x)>0\)，上述方向导数正好是右端集合的支撑函数。与乘积规则的证明相同，
+由支撑函数相等得到等式，并且 \(f_1/f_2\) 正则。
+\end{proof}
+
+\subsection{集合值连续性与梯度极限刻画}
+
+\begin{Lemma}{Clarke 次微分映射的闭图性}{}
+设 \(f:\R^n\to\R\) 在 \(x\) 附近 Lipschitz 连续。若
+\[
+  x_i\to x,\qquad \xi_i\in\partial_C f(x_i),\qquad \xi_i\to\xi,
+\]
+则
+\[
+  \xi\in\partial_C f(x).
+\]
+因此集合值映射 \(x\rightrightarrows\partial_C f(x)\) 在 \(x\) 处是上半连续的。
+\end{Lemma}
+
+\begin{proof}
+由 \(\xi_i\in\partial_C f(x_i)\)，对任意 \(v\in\R^n\) 有
+\[
+  \xi_i^\top v\le f^\circ(x_i;v).
+\]
+令 \(i\to\infty\)，并利用广义方向导数关于 \((x,v)\) 的上半连续性，得到
+\[
+  \xi^\top v
+  =
+  \lim_{i\to\infty}\xi_i^\top v
+  \le
+  \limsup_{i\to\infty}f^\circ(x_i;v)
+  \le
+  f^\circ(x;v).
+\]
+这对所有 \(v\) 成立，因此 \(\xi\in\partial_C f(x)\)。
+
+再证明上半连续。若集合值映射在 \(x\) 处不上半连续，则存在包含
+\(\partial_C f(x)\) 的开邻域 \(U\)，以及 \(x_i\to x\)、\(\xi_i\in\partial_C f(x_i)\)，使
+\(\xi_i\notin U\)。由于 \(f\) 在 \(x\) 附近 Lipschitz，Clarke 次微分的有界性给出 \(\xi_i\) 一致有界；
+取收敛子列 \(\xi_{i_j}\to\xi\)。闭图性给出 \(\xi\in\partial_C f(x)\subset U\)，与
+\(\xi_{i_j}\notin U\) 且 \(U\) 开矛盾。
+\end{proof}
+
+\begin{Definition}{集合值映射的上半连续}{}
+设 \(F:X\rightrightarrows Y\) 是集合值映射。称 \(F\) 在 \(x\) 处上半连续，如果对任意包含
+\(F(x)\) 的开邻域 \(U\)，存在 \(x\) 的开邻域 \(V\)，使得
+\[
+  y\in V\quad\Longrightarrow\quad F(y)\subset U.
+\]
+注意这一定义与实值函数的上半连续定义不同；它描述的是集合图像不会突然向外跳出给定邻域。
+\end{Definition}
+
+\begin{Theorem}{Clarke 次微分的梯度极限刻画}{}
+设 \(f\) 在 \(x\) 附近 Lipschitz 连续，\(\mathcal{D}_f\) 表示 \(f\) 可微的点集。则
+\[
+  \partial_C f(x)
+  =
+  \overline{\operatorname{conv}}
+  \left\{
+    \lim_{i\to\infty}\nabla f(x_i):
+    x_i\to x,\ x_i\in\mathcal{D}_f,\ 
+    \lim_{i\to\infty}\nabla f(x_i)\ \text{存在}
+  \right\}.
+\]
+在有限维常见例子中，右端集合本身已经闭时可省略闭包。
+\end{Theorem}
+
+\begin{proof}
+记右端闭凸集为 \(G(x)\)。先证明
+\[
+  G(x)\subseteq \partial_C f(x).
+\]
+若 \(p=\lim_i\nabla f(x_i)\)，其中 \(x_i\to x\)、\(x_i\in\mathcal{D}_f\)，则在每个可微点
+\(x_i\) 上有
+\[
+  \nabla f(x_i)^\top v
+  =
+  f'(x_i;v)
+  \le
+  f^\circ(x_i;v),
+  \qquad \forall v.
+\]
+因此 \(\nabla f(x_i)\in\partial_C f(x_i)\)。由 Clarke 次微分映射的闭图性，
+\(p\in\partial_C f(x)\)。再由 \(\partial_C f(x)\) 闭且凸，得到
+\[
+  G(x)\subseteq\partial_C f(x).
+\]
+
+反过来证明 \(\partial_C f(x)\subseteq G(x)\)。任取方向 \(v\)。由局部 Lipschitz 性和
+Rademacher 定理，对任意趋于 \(x\) 的 \(y_k\) 和 \(t_k\downarrow0\)，函数
+\[
+  s\mapsto f(y_k+s v)
+\]
+在几乎处处可微，且
+\[
+  f(y_k+t_kv)-f(y_k)
+  =
+  \int_0^{t_k}\nabla f(y_k+s v)^\top v\,ds
+\]
+对可微点意义下成立。沿线段上的可微点都趋于 \(x\)。因此这些梯度的极限点属于定义
+\(G(x)\) 时使用的梯度极限集合，进而
+\[
+  \frac{f(y_k+t_kv)-f(y_k)}{t_k}
+  \le
+  \max_{p\in G(x)}p^\top v+o(1).
+\]
+对所有这样的序列取 \(\limsup\)，得
+\[
+  f^\circ(x;v)\le \max_{p\in G(x)}p^\top v.
+\]
+若 \(\xi\in\partial_C f(x)\)，则
+\[
+  \xi^\top v\le f^\circ(x;v)\le \max_{p\in G(x)}p^\top v,\qquad \forall v.
+\]
+由于 \(G(x)\) 是闭凸集，分离定理推出 \(\xi\in G(x)\)。故
+\(\partial_C f(x)\subseteq G(x)\)。两边合并得到结论。完整标准证明可见 Clarke
+\cite[Thm.~2.5.1]{clarke_1990}。
+\end{proof}
+
+\begin{Remark}{计算意义}{}
+梯度极限刻画给出一个实际近似 \(\partial_C f(x)\) 的思路：从 \(x\) 附近的可微点采样梯度，再取这些梯度极限的凸包。
+这也是梯度采样类方法的直观基础。
+\end{Remark}
+
+\begin{Example}{绝对值函数}{}
+令 \(f(x)=|x|\)。当 \(x\neq0\) 时，
+\[
+  \partial_C f(x)=\{\operatorname{sign}(x)\}.
+\]
+在 \(x=0\) 处，附近可微点的梯度极限为 \(-1\) 和 \(1\)，故
+\[
+  \partial_C f(0)=\operatorname{conv}\{-1,1\}=[-1,1].
+\]
+\end{Example}
+
+\begin{proof}[验证]
+当 \(x\ne0\) 时，\(f\) 在 \(x\) 附近光滑，结论即为 \(\partial_C f(x)=\{f'(x)\}\)。当
+\(x=0\) 时，可微点为 \(\R\setminus\{0\}\)，其梯度极限集合为 \(\{-1,1\}\)。由梯度极限刻画，
+\[
+  \partial_C f(0)=\overline{\operatorname{conv}}\{-1,1\}=[-1,1].
+\]
+\end{proof}
+
+\subsection{其他广义次微分}
+
+Clarke 次微分是闭凸集合，适合给出稳定的最优性条件；但它有时会因取凸包而丢失非凸几何信息。
+下面两个概念保留了更多局部非凸结构。
+
+\begin{Definition}{Fréchet 次微分}{}
+\(f\) 在 \(x\) 处的 Fréchet 次微分（Fréchet subdifferential）记为
+\(\partial_F f(x)\)，定义为满足
+\[
+  \liminf_{\substack{y\ne x\\ y\to x}}
+  \frac{f(y)-f(x)-v^\top(y-x)}{\norm{x-y}}
+  \ge0
+\]
+的所有向量 \(v\in\R^n\) 组成的集合。
+\end{Definition}
+
+\begin{Definition}{Limiting 次微分}{}
+\(f\) 在 \(x\) 处的 limiting 次微分记为 \(\partial_L f(x)\)，定义为
+\[
+  \partial_L f(x)
+  =
+  \left\{
+    v\in\R^n:
+    \exists x_k\to x,\ f(x_k)\to f(x),\
+    v_k\in\partial_F f(x_k),\ v_k\to v
+  \right\}.
+\]
+\end{Definition}
+
+\begin{Example}{几个次微分之间的差别}{}
+考虑一维函数
+\[
+  f(x)=-(x+1)(x-1)x^2=x^2-x^4.
+\]
+在 \(x=0\) 处，\(f'(0)=0\)，故 \(\partial_F f(0)=\{0\}\)；但由于该函数向无穷远处趋于
+\(-\infty\)，不存在全局支撑直线，因此凸次微分 \(\partial f(0)=\emptyset\)。
+
+再考虑
+\[
+  f(x)=-|x|.
+\]
+在 \(0\) 处，Fréchet 次微分为空：
+\[
+  \partial_F f(0)=\emptyset.
+\]
+左右两侧可微点的梯度极限分别为 \(-1\) 和 \(1\)，所以
+\[
+  \partial_L f(0)=\{-1,1\},\qquad
+  \partial_C f(0)=[-1,1].
+\]
+\end{Example}
+
+\begin{proof}[验证]
+对 \(f(x)=x^2-x^4\)，有 \(f'(0)=0\)。由于
+\[
+  f(y)-f(0)-0\cdot y=y^2-y^4=o(|y|)
+\]
+且
+\[
+  \liminf_{y\to0,\ y\ne0}\frac{y^2-y^4}{|y|}=0,
+\]
+故 \(0\in\partial_F f(0)\)。若 \(v\ne0\)，取 \(y\) 与 \(v\) 异号并令 \(y\to0\)，则
+\[
+  \frac{f(y)-f(0)-vy}{|y|}
+  =
+  \frac{y^2-y^4-vy}{|y|}
+  \to -|v|<0,
+\]
+所以 \(v\notin\partial_F f(0)\)。因此 \(\partial_F f(0)=\{0\}\)。另一方面，若
+\(g\in\partial f(0)\)，则必须有
+\[
+  y^2-y^4\ge gy,\qquad \forall y\in\R.
+\]
+令 \(y\to+\infty\) 或 \(y\to-\infty\)，左端为负四次主导，不可能被任意线性函数全局支撑，故
+\(\partial f(0)=\emptyset\)。
+
+对 \(f(x)=-|x|\)，若 \(v\in\partial_F f(0)\)，则
+\[
+  \liminf_{y\to0,\ y\ne0}\frac{-|y|-vy}{|y|}\ge0.
+\]
+取 \(y>0\) 得 \(-1-v\ge0\)，取 \(y<0\) 得 \(-1+v\ge0\)，二者不可能同时成立，故
+\(\partial_F f(0)=\emptyset\)。当 \(x>0\) 时 \(f'(x)=-1\)，当 \(x<0\) 时
+\(f'(x)=1\)，所以 limiting 次微分为 \(\{-1,1\}\)。Clarke 次微分由梯度极限刻画或
+limiting 次微分的闭凸包刻画得到 \([-1,1]\)。
+\end{proof}
+
+\begin{Remark}{常见包含关系}{}
+在定义都有意义的情形下，广义次微分之间通常满足
+\[
+  \partial f(x)\subseteq
+  \partial_F f(x)\subseteq
+  \partial_L f(x)\subseteq
+  \partial_C f(x).
+\]
+如果 \(f\) 局部 Lipschitz 连续，则 Clarke 次微分可以看作 limiting 次微分的凸闭包：
+\[
+  \partial_C f(x)=\overline{\operatorname{conv}}\partial_L f(x)
+\]
+在右端已闭时可省略闭包。
+\end{Remark}
+
+\begin{proof}[关系证明]
+若 \(v\in\partial f(x)\)，则对所有 \(y\) 有
+\[
+  f(y)\ge f(x)+v^\top(y-x).
+\]
+因此
+\[
+  \liminf_{\substack{y\ne x\\ y\to x}}
+  \frac{f(y)-f(x)-v^\top(y-x)}{\norm{y-x}}\ge0,
+\]
+即 \(v\in\partial_F f(x)\)。所以 \(\partial f(x)\subseteq\partial_F f(x)\)。
+
+若 \(v\in\partial_F f(x)\)，在 limiting 次微分定义中取常值序列
+\[
+  x_k=x,\qquad v_k=v
+\]
+即可得 \(v\in\partial_L f(x)\)。所以
+\[
+  \partial_F f(x)\subseteq\partial_L f(x).
+\]
+
+若 \(v\in\partial_L f(x)\)，则存在 \(x_k\to x\)、\(f(x_k)\to f(x)\)、
+\(v_k\in\partial_F f(x_k)\)、\(v_k\to v\)。由 Fréchet 次微分定义，对任意方向 \(d\) 和任意
+\(\varepsilon>0\)，当 \(t>0\) 充分小时，
+\[
+  f(x_k+td)-f(x_k)\ge t v_k^\top d-\varepsilon t\norm{d}.
+\]
+令 \(k\to\infty\)，再按 Clarke 导数定义取上极限，得
+\[
+  f^\circ(x;d)\ge v^\top d-\varepsilon\norm{d}.
+\]
+令 \(\varepsilon\downarrow0\)，得到 \(v^\top d\le f^\circ(x;d)\) 对所有 \(d\) 成立，即
+\[
+  v\in\partial_C f(x).
+\]
+因此 \(\partial_L f(x)\subseteq\partial_C f(x)\)。
+
+最后，若 \(f\) 局部 Lipschitz 连续，梯度极限刻画表明 \(\partial_C f(x)\) 是附近可微点梯度极限的闭凸包。
+在可微点 \(z\in\mathcal{D}_f\)，\(\nabla f(z)\in\partial_F f(z)\)。因此这些梯度极限都属于
+\(\partial_L f(x)\)，从而
+\[
+  \partial_C f(x)\subseteq\overline{\operatorname{conv}}\partial_L f(x).
+\]
+反向包含由 \(\partial_L f(x)\subseteq\partial_C f(x)\) 以及 \(\partial_C f(x)\) 闭凸得到。
+\end{proof}
+
+\begin{Remark}{本讲复习重点}{}
+复习广义微分时应明确每种对象的适用范围：
+\begin{itemize}
+  \item 局部 Lipschitz 连续性保证几乎处处可微，是 Clarke 理论的基本正则性来源；
+  \item 凸次微分用全局支撑超平面定义，适合凸函数和凸最优性条件；
+  \item Clarke 导数和 Clarke 次微分用附近可微点的斜率极限刻画，适合局部 Lipschitz 非光滑函数；
+  \item Clarke 正则性说明方向导数、Clarke 导数和次微分支撑函数之间没有额外间隙；
+  \item 凸次微分、Fréchet 次微分、limiting 次微分和 Clarke 次微分之间有逐层放宽的包含关系。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+本讲的核心是三层关系：光滑函数用 \(\nabla f(x)\)，凸函数用 \(\partial f(x)\)，局部
+Lipschitz 非光滑函数用 \(\partial_C f(x)\)。Clarke 次微分的优势是非空、凸、紧和演算稳定；
+代价是对非凸结构取凸包，可能损失部分方向信息。后续次梯度法和梯度采样法都以这些广义梯度对象为基础。
+\end{Remark}

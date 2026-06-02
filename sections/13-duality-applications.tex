@@ -1,0 +1,595 @@
+\section[Lecture 13: 对偶理论的应用]{Lecture 13: 对偶理论的应用：Farkas、KKT、对偶范数与共轭函数}
+
+\begin{Remark}{来源与参考文献}{}
+本讲以 PPT \texttt{2026\_05\_2\_Slides\_Grad\_NumOpt} 为主线，讨论对偶理论的四类应用：
+Farkas 引理、KKT 条件、对偶范数和优化问题变换。凸共轭、Fenchel 不等式、
+双共轭定理和 Fenchel 对偶主要参考 Beck Chapter 4 \cite{beck_2017}；
+KKT 与 Lagrangian/Fenchel 对偶背景参考 Boyd--Vandenberghe Chapters 5 和 6
+\cite{boyd_convex_2004}。PPT 中若出现集合定义量词、\(\ell_p\) 范数绝对值、
+\(\max/\sup\) 或资源分配下标的轻微不一致，本讲按标准凸分析记号统一。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_05\_2} 的主要内容：对偶应用提纲、Farkas 引理及其 LP 对偶证明、
+零对偶间隙推出 KKT、凸 KKT 充分性、对偶范数定义、\(\ell_p/\ell_q\) 对偶、
+双重对偶范数、等式约束问题的共轭对偶变换、共轭函数定义、二次函数例子、共轭函数性质、
+Fenchel 对偶和资源分配对偶。PPT 中锥定义、\(\ell_p\) 范数、\(\max/\sup\) 和资源分配下标等
+记号已按标准凸分析写法统一。
+\end{Remark}
+
+\subsection{本讲提纲}
+
+上一讲从下界与支撑超平面的角度建立了 Lagrangian 对偶。本讲继续讨论对偶理论的应用：
+\begin{itemize}
+  \item Farkas 引理：把线性可达性和分离超平面联系起来；
+  \item KKT 条件：解释零对偶间隙与一阶最优性条件的关系；
+  \item 对偶范数：用一个范数的单位球支撑函数定义另一个范数；
+  \item 优化问题变换：用凸共轭和 Fenchel 对偶把约束或复合结构转化为另一类问题。
+\end{itemize}
+
+\subsection{Farkas 引理回顾}
+
+\begin{Lemma}{Farkas 引理}{}
+给定矩阵 \(B\in\R^{n\times m}\)、\(C\in\R^{n\times p}\)，定义锥
+\[
+  K=\{By+Cw:y\in\R^m_+,\ w\in\R^p\}.
+\]
+对任意 \(g\in\R^n\)，恰有以下两种情形之一成立：
+\begin{enumerate}
+  \item \(g\in K\)；
+  \item 存在 \(d\in\R^n\)，使得
+  \[
+    g^\top d<0,\qquad B^\top d\ge0,\qquad C^\top d=0.
+  \]
+\end{enumerate}
+\end{Lemma}
+
+\begin{Remark}{PPT 记号修正}{}
+PPT 中锥的定义把 \(B\in\R^{n\times m}\)、\(C\in\R^{n\times p}\) 写进集合条件内。
+标准写法是先固定矩阵 \(B,C\)，再令 \(K=\{By+Cw:y\ge0,\ w\in\R^p\}\)。
+\end{Remark}
+
+几何上，若 \(g\notin K\)，则存在一个超平面把 \(g\) 与闭凸锥 \(K\) 分开；向量
+\(d\) 是这个超平面的法向量。条件 \(B^\top d\ge0\)、\(C^\top d=0\) 表示
+\[
+  (By+Cw)^\top d\ge0,\qquad \forall y\ge0,\ w\in\R^p,
+\]
+而 \(g^\top d<0\) 表示 \(g\) 落在另一侧。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \fill[blue!8] (0,0) -- (5.0,1.2) -- (5.0,3.7) -- cycle;
+  \draw[very thick, blue!65!black, ->] (0,0) -- (5.0,1.2) node[right] {\(By,\ y\ge0\)};
+  \draw[very thick, blue!65!black, ->] (0,0) -- (5.0,3.7) node[right] {\(By+Cw\)};
+  \node[blue!65!black] at (3.35,2.05) {\(K\)};
+  \coordinate (gpt) at (2.7,-1.05);
+  \fill[red!80!black] (gpt) circle (2pt) node[below right] {\(g\notin K\)};
+  \draw[thick, red!80!black, ->] (0,0) -- (gpt);
+  \draw[thick, black] (-0.7,-0.35) -- (4.7,-0.35) node[right] {\(d^\top z=0\)};
+  \draw[thick, black, ->] (1.3,-0.35) -- (1.3,-1.2) node[below] {\(d\)};
+  \node[align=center] at (5.0,-1.05) {\(d^\top z\ge0\) on \(K\),\\ \(d^\top g<0\)};
+\end{tikzpicture}
+\caption{Farkas 引理的几何含义：若 \(g\) 不在由 \(B\) 的非负组合和 \(C\) 的自由组合生成的锥 \(K\) 中，则存在法向量 \(d\) 定义的超平面把 \(g\) 与 \(K\) 分开。}
+\label{fig:farkas-cone-separation}
+\end{figure}
+
+\subsection{Farkas 引理的对偶证明}
+
+按 PPT，考虑线性规划
+\[
+\begin{aligned}
+  f_\ast=\min_{d\in\R^n}\quad & g^\top d\\
+  \st\quad & B^\top d\ge0,\\
+  & C^\top d=0.
+\end{aligned}
+\]
+它的 Lagrangian 可写为
+\[
+  \mathcal{L}(d,y,w)
+  =
+  g^\top d-y^\top B^\top d+w^\top C^\top d
+  =
+  (g-By+Cw)^\top d,
+  \qquad y\ge0.
+\]
+对 \(d\) 取下确界，若 \(g-By+Cw=0\)，则下确界为 \(0\)；否则为
+\(-\infty\)。因此对偶问题等价于
+\[
+\begin{aligned}
+  g_\ast=\max_{y,w}\quad & 0\\
+  \st\quad & By-Cw=g,\\
+  & y\ge0.
+\end{aligned}
+\]
+把 \(w\) 改名为 \(-w\)，这正是
+\[
+  g=By+Cw,\qquad y\ge0.
+\]
+
+\begin{Theorem}{Farkas 引理的对偶解释}{}
+上述原始--对偶对满足：若 \(g\in K\)，则 \(f_\ast=g_\ast=0\)；若 \(g\notin K\)，则
+原问题无界下方，即 \(f_\ast=-\infty\)。因此 Farkas 引理成立。
+\end{Theorem}
+
+\begin{proof}
+若 \(g\in K\)，则对偶可行，且对偶目标恒为 \(0\)。原问题中 \(d=0\) 可行，故
+\(f_\ast\le0\)。另一方面，对任意原始可行 \(d\)，若 \(g=By+Cw\)，则
+\[
+  g^\top d=y^\top B^\top d+w^\top C^\top d\ge0,
+\]
+故 \(f_\ast=0=g_\ast\)。
+
+若 \(g\notin K\)，则对偶不可行。原问题总可行，因为 \(d=0\) 满足约束。对这个线性规划，
+若原问题存在有限最优值，则 LP 强对偶或等价的线性规划替代定理会给出一个对偶可行解，
+与 \(g\notin K\) 矛盾。因此原问题只能无界下方，存在可行方向 \(\bar d\) 满足
+\[
+  g^\top\bar d<0,\qquad B^\top\bar d\ge0,\qquad C^\top\bar d=0.
+\]
+于是 \(t\bar d\) 对所有 \(t>0\) 原始可行，且目标值 \(t g^\top\bar d\to-\infty\)。
+这正给出 Farkas 的第二种情形。
+\end{proof}
+
+\subsection{零对偶间隙推出 KKT 条件}
+
+考虑上一讲的光滑非线性规划
+\[
+\begin{aligned}
+  \min_x\quad & f(x)\\
+  \st\quad & h_i(x)=0,\qquad i=1,\ldots,p,\\
+  & k_i(x)\le0,\qquad i=1,\ldots,m.
+\end{aligned}
+\]
+Lagrangian 为
+\[
+  \mathcal{L}(x,\lambda,\omega)
+  =
+  f(x)+\sum_{i=1}^m\lambda_i k_i(x)+\sum_{i=1}^p\omega_i h_i(x).
+\]
+
+\begin{Lemma}{零间隙最优点满足 KKT}{}
+设 \(f,k_i,h_i\in C^1\)。若 \(x^\ast\) 是原问题最优点，
+\((\lambda^\ast,\omega^\ast)\) 是对偶最优点，\(\lambda^\ast\ge0\)，且
+\[
+  f(x^\ast)=g(\lambda^\ast,\omega^\ast),
+\]
+则 \((x^\ast,\lambda^\ast,\omega^\ast)\) 满足 KKT 条件：
+\[
+\begin{aligned}
+  &\nabla f(x^\ast)+\sum_{i=1}^m\lambda_i^\ast\nabla k_i(x^\ast)
+  +\sum_{i=1}^p\omega_i^\ast\nabla h_i(x^\ast)=0,\\
+  &h_i(x^\ast)=0,\qquad k_i(x^\ast)\le0,\qquad \lambda_i^\ast\ge0,\\
+  &\lambda_i^\ast k_i(x^\ast)=0,\qquad i=1,\ldots,m.
+\end{aligned}
+\]
+\end{Lemma}
+
+\begin{proof}
+由可行性，\(h_i(x^\ast)=0\)、\(k_i(x^\ast)\le0\)。又
+\[
+  g(\lambda^\ast,\omega^\ast)
+  \le \mathcal{L}(x^\ast,\lambda^\ast,\omega^\ast)
+  =
+  f(x^\ast)+\sum_{i=1}^m\lambda_i^\ast k_i(x^\ast)
+  \le f(x^\ast).
+\]
+零间隙使上式所有不等号都取等。于是
+\[
+  \sum_{i=1}^m\lambda_i^\ast k_i(x^\ast)=0.
+\]
+每一项满足 \(\lambda_i^\ast\ge0\)、\(k_i(x^\ast)\le0\)，故逐项有
+\(\lambda_i^\ast k_i(x^\ast)=0\)。同时
+\[
+  g(\lambda^\ast,\omega^\ast)=
+  \mathcal{L}(x^\ast,\lambda^\ast,\omega^\ast),
+\]
+说明 \(x^\ast\) 是 \(\mathcal{L}(\cdot,\lambda^\ast,\omega^\ast)\) 的无约束全局极小点。
+由于 Lagrangian 对 \(x\) 可微，一阶必要条件给出驻点方程。
+\end{proof}
+
+\begin{Remark}{与 Lecture 5 的 KKT 必要条件的区别}{}
+Lecture 5 从局部极小点和约束规范推出 KKT 乘子；本讲的结论从原始/对偶最优和零对偶间隙推出
+KKT。它不替代约束规范下的一阶必要条件，而是说明强对偶和对偶最优乘子一旦存在，就自动给出
+KKT 证书。
+\end{Remark}
+
+\subsection{凸问题中 KKT 的充分性}
+
+\begin{Lemma}{凸 KKT 推出原始--对偶最优}{}
+设 \(f,k_i\) 为凸且 \(C^1\)，\(h_i\) 为仿射函数。若
+\((x^\ast,\lambda^\ast,\omega^\ast)\) 满足 KKT 条件，则 \(x^\ast\) 是原问题全局最优点，
+\((\lambda^\ast,\omega^\ast)\) 是对偶最优点，并且零对偶间隙成立。
+\end{Lemma}
+
+\begin{proof}
+由于 \(\lambda^\ast_i\ge0\)，函数
+\[
+  x\mapsto \mathcal{L}(x,\lambda^\ast,\omega^\ast)
+\]
+是凸函数。KKT 驻点条件说明 \(0\) 属于该凸函数在 \(x^\ast\) 处的梯度，因此
+\[
+  \mathcal{L}(x^\ast,\lambda^\ast,\omega^\ast)
+  =
+  \inf_x\mathcal{L}(x,\lambda^\ast,\omega^\ast)
+  =
+  g(\lambda^\ast,\omega^\ast).
+\]
+由可行性和互补性，
+\[
+  \mathcal{L}(x^\ast,\lambda^\ast,\omega^\ast)=f(x^\ast).
+\]
+弱对偶给出
+\[
+  g(\lambda^\ast,\omega^\ast)\le g_\ast\le f_\ast\le f(x^\ast).
+\]
+而左右两端相等，所以所有不等式取等，结论成立。
+\end{proof}
+
+\subsection{对偶范数}
+
+\begin{Definition}{对偶范数}{}
+设 \(\norm{\cdot}\) 是 \(\R^n\) 上的范数。其对偶范数定义为
+\[
+  \norm{x}_\ast
+  =
+  \max_{\norm{z}\le1} z^\top x.
+\]
+紧性保证最大值达到。等价地，\(\norm{\cdot}_\ast\) 是原范数单位球的支撑函数。
+\end{Definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \draw[->] (-2.5,0) -- (2.8,0) node[right] {\(z_1\)};
+  \draw[->] (0,-2.2) -- (0,2.4) node[above] {\(z_2\)};
+  \draw[very thick, blue!65!black] (0,1.45) -- (1.45,0) -- (0,-1.45) -- (-1.45,0) -- cycle;
+  \fill[blue!8] (0,1.45) -- (1.45,0) -- (0,-1.45) -- (-1.45,0) -- cycle;
+  \node[blue!65!black] at (-1.55,1.35) {\(\norm{z}\le1\)};
+  \draw[thick, red!80!black, ->] (0,0) -- (1.4,0.85) node[above right] {\(x\)};
+  \draw[thick, black] (-0.35,1.82) -- (2.1,-1.25);
+  \fill[red!80!black] (0.78,0.4) circle (2pt);
+  \node[align=center] at (2.65,1.25) {support line\\ \(x^\top z=\norm{x}_\ast\)};
+\end{tikzpicture}
+\caption{对偶范数是单位球的支撑函数：固定 \(x\) 后，\(\norm{x}_\ast\) 是线性函数 \(x^\top z\) 在原范数单位球上的最大值。图中用菱形单位球示意 \(\ell_1\) 范数。}
+\label{fig:dual-norm-support}
+\end{figure}
+
+\begin{Theorem}{\(\ell_p\) 范数的对偶范数}{}
+若 \(1<p<\infty\)，且 \(q\) 满足
+\[
+  \frac1p+\frac1q=1,
+\]
+则
+\[
+  \norm{x}_{p,\ast}=\norm{x}_q.
+\]
+\end{Theorem}
+
+\begin{proof}
+由 Hölder 不等式，对任意 \(\norm{z}_p\le1\)，有
+\[
+  z^\top x\le \norm{z}_p\norm{x}_q\le\norm{x}_q.
+\]
+当 \(x\ne0\) 时，取
+\[
+  z_i=\frac{\operatorname{sgn}(x_i)|x_i|^{q-1}}{\norm{x}_q^{q-1}},
+\]
+则 \(\norm{z}_p=1\)，且 \(z^\top x=\norm{x}_q\)。若 \(x=0\)，结论显然。
+\end{proof}
+
+\begin{Remark}{端点情形与 PPT 记号}{}
+\(\ell_p\) 范数应写为
+\[
+  \norm{x}_p=\left(\sum_{i=1}^n |x_i|^p\right)^{1/p}.
+\]
+端点情形为
+\[
+  \norm{x}_{1,\ast}=\norm{x}_\infty,\qquad
+  \norm{x}_{\infty,\ast}=\norm{x}_1.
+\]
+\end{Remark}
+
+\begin{Theorem}{双重对偶范数}{}
+任意范数都满足
+\[
+  \norm{x}_{\ast\ast}=\norm{x}.
+\]
+\end{Theorem}
+
+\begin{proof}
+由广义 Cauchy--Schwarz 不等式，
+\[
+  u^\top x\le\norm{u}_\ast\norm{x},
+\]
+故
+\[
+  \norm{x}_{\ast\ast}
+  =
+  \max_{\norm{u}_\ast\le1}u^\top x
+  \le\norm{x}.
+\]
+另一方面，若 \(x\ne0\)，则原范数单位球在边界点 \(x/\norm{x}\) 处存在支撑超平面；
+等价地，由 Hahn--Banach 定理存在 \(u\) 使
+\[
+  u^\top x=\norm{x},\qquad \norm{u}_\ast\le1.
+\]
+于是 \(\norm{x}_{\ast\ast}\ge\norm{x}\)。若 \(x=0\)，等式显然。两边合并得到结论。
+\end{proof}
+
+\subsection{从约束优化到无约束对偶问题}
+
+考虑等式约束问题
+\[
+  \min_{Ax=b} f(x),
+\]
+其中 \(A\in\R^{m\times n}\) 行满秩。其 Lagrangian 为
+\[
+  \mathcal{L}(x,\omega)=f(x)+\omega^\top(Ax-b).
+\]
+对偶函数为
+\[
+\begin{aligned}
+  g(\omega)
+  &=
+  \inf_x \{f(x)+\omega^\top(Ax-b)\}\\
+  &=
+  -\sup_x\{(-A^\top\omega)^\top x-f(x)\}-b^\top\omega\\
+  &=
+  -f^\ast(-A^\top\omega)-b^\top\omega.
+\end{aligned}
+\]
+因此对偶问题为无约束凹最大化
+\[
+  \max_{\omega\in\R^m}
+  \left\{
+    -f^\ast(-A^\top\omega)-b^\top\omega
+  \right\}.
+\]
+
+\subsection{共轭函数}
+
+\begin{Definition}{Fenchel 共轭}{}
+设 \(q:\R^n\to(-\infty,+\infty]\) 是 proper 扩展值函数。其共轭函数定义为
+\[
+  q^\ast(y)=\sup_{x\in\R^n}\{y^\top x-q(x)\}.
+\]
+若上确界达到，可以写为最大值；一般情况下使用 \(\sup\) 更准确。
+\end{Definition}
+
+\begin{Example}{一维二次函数的共轭}{}
+令
+\[
+  q(x)=x^2-2x+2.
+\]
+则
+\[
+  q^\ast(y)=\sup_x\{yx-x^2+2x-2\}.
+\]
+一阶条件给出
+\[
+  y-2x+2=0,\qquad x=\frac{y+2}{2}.
+\]
+代回得到
+\[
+  q^\ast(y)=\frac{y^2}{4}+y-1.
+\]
+\end{Example}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[xscale=1.05,yscale=0.75]
+  \draw[->] (-2.6,0) -- (3.2,0) node[right] {\(x\)};
+  \draw[->] (0,-0.7) -- (0,5.0);
+  \draw[domain=-1.6:3.0,smooth,variable=\x,very thick,blue!65!black]
+    plot ({\x},{(\x-1)^2+1});
+  \node[blue!65!black] at (2.7,4.1) {\(q(x)\)};
+  \draw[domain=-1.9:3.1,smooth,variable=\x,thick,red!80!black]
+    plot ({\x},{1.25*\x-0.15});
+  \node[red!80!black] at (2.7,2.7) {\(yx\)};
+  \draw[dashed,thick] (1.625,1.88) -- (1.625,1.39);
+  \fill[black] (1.625,1.39) circle (1.5pt);
+  \node[align=center] at (-1.2,3.75) {\(q^\ast(y)=\sup_x\{yx-q(x)\}\)\\ 是直线 \(yx\) 与 \(q(x)\) 的最大垂直差};
+\end{tikzpicture}
+\caption{共轭函数的直观：固定斜率 \(y\)，\(q^\ast(y)\) 记录线性函数 \(yx\) 相对 \(q(x)\) 能取得的最大差值。若 \(q\) 可微且最大值达到，最优点满足 \(q'(x)=y\)。}
+\label{fig:conjugate-gap}
+\end{figure}
+
+\subsection{共轭函数的基本性质}
+
+\begin{Theorem}{共轭函数的基本性质}{}
+设 \(q:\R^n\to(-\infty,+\infty]\) proper。则：
+\begin{enumerate}
+  \item \(q^\ast\) 总是凸函数；
+  \item Fenchel 不等式成立：
+  \[
+    q(x)+q^\ast(y)\ge x^\top y;
+  \]
+  \item 若 \(q(x_1,x_2)=q_1(x_1)+q_2(x_2)\)，则
+  \[
+    q^\ast(y_1,y_2)=q_1^\ast(y_1)+q_2^\ast(y_2);
+  \]
+  \item 双共轭满足
+  \[
+    q^{\ast\ast}(x)\le q(x).
+  \]
+  若 \(q\) 是 proper、闭且凸的函数，则
+  \[
+    q^{\ast\ast}=q.
+  \]
+\end{enumerate}
+\end{Theorem}
+
+\begin{proof}
+对固定 \(x\)，函数 \(y\mapsto y^\top x-q(x)\) 是仿射函数；\(q^\ast\) 是一族仿射函数的逐点上确界，
+因此凸。由定义，
+\[
+  q^\ast(y)\ge y^\top x-q(x),
+\]
+整理即 Fenchel 不等式。若 \(q\) 可分，则
+\[
+\begin{aligned}
+  q^\ast(y_1,y_2)
+  &=
+  \sup_{x_1,x_2}
+  \{y_1^\top x_1-q_1(x_1)+y_2^\top x_2-q_2(x_2)\}\\
+  &=
+  q_1^\ast(y_1)+q_2^\ast(y_2).
+\end{aligned}
+\]
+这里默认右端不会出现 \(+\infty-\infty\) 的不定式；在 proper 闭凸函数的常用情形下，
+该公式按扩展值运算成立。
+对双共轭，由 Fenchel 不等式
+\[
+  x^\top y-q^\ast(y)\le q(x)
+\]
+对所有 \(y\) 成立，取上确界得 \(q^{\ast\ast}(x)\le q(x)\)。闭凸情形的等号是
+Fenchel--Moreau 定理，可由支撑超平面定理证明：闭凸函数的 epigraph 可由其所有支撑超平面恢复。
+\end{proof}
+
+\begin{Example}{常见共轭函数}{}
+以下公式常用于把原问题转成对偶问题：
+\begin{itemize}
+  \item \(q(x)=e^x\) 时，
+  \[
+    q^\ast(y)=
+    \begin{cases}
+      y\log y-y, & y>0,\\
+      0, & y=0,\\
+      +\infty, & y<0;
+    \end{cases}
+  \]
+  \item \(q(x)=\frac12x^\top A x+b^\top x+c\)，\(A\succ0\) 时，
+  \[
+    q^\ast(y)=\frac12(y-b)^\top A^{-1}(y-b)-c;
+  \]
+  \item \(q(x)=\frac1p|x|^p\)，\(p>1\)，其共轭为
+  \[
+    q^\ast(y)=\frac1q|y|^q,\qquad \frac1p+\frac1q=1;
+  \]
+  \item \(q(x)=\lambda\norm{x}_1\) 时，
+  \[
+    q^\ast(y)=\delta_{\{y:\norm{y}_\infty\le\lambda\}}(y);
+  \]
+  \item \(q(x)=\delta_{\mathcal{C}}(x)\) 时，
+  \[
+    q^\ast(y)=\sup_{x\in\mathcal{C}}y^\top x,
+  \]
+  即集合 \(\mathcal{C}\) 的支撑函数。
+\end{itemize}
+\end{Example}
+
+\begin{Remark}{非凸例子的作用}{}
+PPT 中的 \(q(x)=-x^p/p\)、\(0<p<1\)、\(x\ge0\) 是非凸函数。它的共轭仍然是凸函数，
+但双共轭恢复的是闭凸包意义下的函数，而不是原非凸函数本身。复习时应把这类例子用于理解
+“共轭总凸、双共轭需要闭凸假设才等于原函数”。
+\end{Remark}
+
+\subsection{Fenchel 对偶}
+
+考虑复合无约束问题
+\[
+  \min_{x\in\R^n} p(x)+q(x),
+\]
+其中 \(p,q\) 为 proper 闭凸函数。将其写成
+\[
+\begin{aligned}
+  \min_{x,z}\quad & p(x)+q(z)\\
+  \st\quad & x-z=0.
+\end{aligned}
+\]
+Lagrangian 为
+\[
+  p(x)+q(z)+\omega^\top(x-z).
+\]
+对 \(x,z\) 分别取下确界得到
+\[
+\begin{aligned}
+  g(\omega)
+  &=
+  \inf_x\{p(x)+\omega^\top x\}
+  +
+  \inf_z\{q(z)-\omega^\top z\}\\
+  &=
+  -p^\ast(-\omega)-q^\ast(\omega).
+\end{aligned}
+\]
+把 \(\omega\) 替换为 \(-\omega\)，得到 PPT 中的 Fenchel 对偶形式
+\[
+  \max_{\omega\in\R^n}
+  \left\{
+    -p^\ast(\omega)-q^\ast(-\omega)
+  \right\}.
+\]
+若存在一点 \(x\) 同时属于相应定义域，并且其中一个函数在该点连续，则 Fenchel 对偶定理给出强对偶。
+
+\subsection{资源分配问题}
+
+考虑资源分配模型
+\[
+\begin{aligned}
+  \max_{x\in\R^N}\quad & \sum_{i=1}^N f_i(x_i)\\
+  \st\quad & \sum_{i=1}^N x_i=D,\\
+  & x_i\ge0,\qquad i=1,\ldots,N,
+\end{aligned}
+\]
+其中每个 \(f_i\) 是凹函数。收益随投入通常满足边际收益递减，因此用凹函数建模。
+
+令
+\[
+  \hat f_i(u)=
+  \begin{cases}
+    -f_i(u), & u\ge0,\\
+    +\infty, & u<0.
+  \end{cases}
+\]
+原问题等价于
+\[
+  \min_x \sum_{i=1}^N \hat f_i(x_i)
+  \quad\st\quad
+  \sum_{i=1}^N x_i=D.
+\]
+取等式乘子 \(\lambda\)，Lagrangian 为
+\[
+  \sum_{i=1}^N\hat f_i(x_i)+\lambda\left(\sum_{i=1}^N x_i-D\right).
+\]
+对 \(x_i\) 分离最小化：
+\[
+\begin{aligned}
+  g(\lambda)
+  &=
+  -D\lambda+\sum_{i=1}^N \inf_{x_i}\{\hat f_i(x_i)+\lambda x_i\}\\
+  &=
+  -D\lambda-\sum_{i=1}^N \hat f_i^\ast(-\lambda).
+\end{aligned}
+\]
+因此等价的对偶最大化可写为
+\[
+  \max_{\lambda\in\R}
+  \left\{
+    -D\lambda-\sum_{i=1}^N \hat f_i^\ast(-\lambda)
+  \right\}.
+\]
+令 \(\mu=-\lambda\)，得到 PPT 的形式
+\[
+  \max_{\mu\in\R}
+  \left\{
+    D\mu-\sum_{i=1}^N \hat f_i^\ast(\mu)
+  \right\}.
+\]
+若各 \(\hat f_i^\ast\) 容易计算，原来的 \(N\) 维分配问题就被压缩成一个一维对偶问题。
+
+\begin{Remark}{本讲复习重点}{}
+本讲的核心是把上一讲的 Lagrangian 对偶工具用于四个方向：
+\begin{itemize}
+  \item Farkas 引理是线性锥可达性与分离证书的互斥命题；
+  \item 零对偶间隙加原始/对偶最优推出 KKT，凸 KKT 又推出全局最优和零间隙；
+  \item 对偶范数是单位球支撑函数，\(\ell_p\) 与 \(\ell_q\) 互为对偶；
+  \item 共轭函数把约束、可分结构和复合结构转化为对偶问题，Fenchel 不等式是所有公式的基本不等式。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+对偶理论不只是给出下界。Farkas 引理把不可行性转化为可检查的分离证书；KKT 条件把零对偶间隙和
+一阶驻点连接起来；对偶范数把几何单位球转化为支撑函数；共轭函数则把复杂原问题改写成常常更低维、
+更可分的对偶问题。
+\end{Remark}

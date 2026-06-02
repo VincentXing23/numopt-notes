@@ -1,0 +1,708 @@
+\section[Lecture 12: 对偶理论]{Lecture 12: 对偶理论：Lagrangian 对偶、强对偶与对偶间隙}
+
+\begin{Remark}{来源与参考文献}{}
+本讲以 PPT \texttt{2026\_05\_1\_Slides\_Grad\_NumOpt} 为主线，讨论从下界出发的
+Lagrangian 对偶、弱对偶、强对偶、几何解释、Slater 条件、对偶间隙证书和 double
+dual。凸对偶、几何解释、Slater 条件和分离超平面定理主要参考 Boyd--Vandenberghe
+Chapters 2 和 5 \cite{boyd_convex_2004}；信赖域子问题的全局最优性条件可参考
+NW06 中关于 trust-region 子问题的讨论 \cite{nocedal_wright_2006}。PPT 中若出现
+\(k_i/c_i\)、等式/不等式下标顺序或信赖域变量名的轻微不一致，本讲按同一约束符号统一。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_05\_1} 的主要内容：原问题和对偶问题的下界动机、LP 下界例子、
+Lagrangian 函数、对偶函数、线性近似视角、Lagrangian 对偶问题、对偶函数凹性、弱对偶、
+强对偶、几何解释、epigraph variation、Slater 条件、弱 Slater 条件、二次例子、信赖域子问题、
+对偶间隙停止准则、double dual 和 LP double-dual 例子。PPT 七张几何图片均已插入正文，并补充了
+Boyd--Vandenberghe 与 NW06 中相应证明逻辑。
+\end{Remark}
+
+\subsection{原问题、对偶问题与下界动机}
+
+考虑光滑非线性规划
+\[
+\begin{aligned}
+  f_\ast=\min_{x\in\R^n}\quad & f(x)\\
+  \st\quad & h_i(x)=0,\qquad i=1,\ldots,p,\\
+  & k_i(x)\le0,\qquad i=1,\ldots,m,
+\end{aligned}
+\]
+其中 \(f,h_i,k_i\) 光滑。满足约束的点集记为
+\[
+  \mathcal{F}=\{x:h_i(x)=0,\ i=1,\ldots,p,\ k_i(x)\le0,\ i=1,\ldots,m\}.
+\]
+这个问题称为原问题（primal problem）。对偶思想的起点不是先写出另一个优化问题，而是先寻找
+所有可行点目标值的下界；若下界取得越大，就越接近原问题最优值。
+
+\subsection{从线性规划看下界}
+
+\begin{Example}{一个约束给出的下界}{}
+考虑
+\[
+\begin{aligned}
+  \min_{x,y}\quad & x+y\\
+  \st\quad & x+y\ge2,\\
+  & x,y\ge0.
+\end{aligned}
+\]
+约束 \(x+y\ge2\) 直接说明任意可行点的目标值不小于 \(2\)。取 \((x,y)=(2,0)\)
+可达该下界，因此最优值为 \(2\)。这个例子说明：一个线性约束本身就可以被解释为目标值的
+下界证书。
+\end{Example}
+
+\begin{Example}{最大下界与一维对偶}{}
+给定 \(p,q\in\R\)，考虑
+\[
+\begin{aligned}
+  \min_{x,y}\quad & px+qy\\
+  \st\quad & x+y\ge2,\\
+  & x,y\ge0.
+\end{aligned}
+\]
+若希望用 \(\alpha(x+y)\ge2\alpha\) 生成目标下界，需要
+\[
+  px+qy\ge \alpha(x+y)\quad\forall x,y\ge0,
+\]
+即 \(\alpha\le p\)、\(\alpha\le q\)。因此最大的这类下界由
+\[
+  \max_{\alpha}\ 2\alpha
+  \quad\st\quad
+  \alpha\le p,\quad \alpha\le q
+\]
+给出。这里的变量 \(\alpha\) 就是从约束组合中产生的对偶变量。
+\end{Example}
+
+\begin{Example}{等式与符号受限变量}{}
+考虑
+\[
+\begin{aligned}
+  \min_{x,y}\quad & px+qy\\
+  \st\quad & 3x+y=2,\\
+  & x\ge0,\quad y\le1.
+\end{aligned}
+\]
+令 \(z=1-y\ge0\)，则 \(y=1-z\)，等式变为 \(3x-z=1\)。若用自由乘子
+\(\omega\) 组合等式，要得到所有 \(x,z\ge0\) 上的下界，需要
+\[
+  px+q(1-z)\ge \omega(3x-z)+q,
+\]
+等价于 \(p-3\omega\ge0\)、\(-q+\omega\ge0\)。最大下界问题可写为
+\[
+  \max_\omega\ q+\omega
+  \quad\st\quad
+  3\omega\le p,\quad \omega\ge q.
+\]
+等式约束的乘子不需要符号限制，而不等式和非负变量会转化为对偶中的不等式约束。
+\end{Example}
+
+\begin{Example}{标准型 LP 的对偶}{}
+对标准型线性规划
+\[
+\begin{aligned}
+  \min_x\quad & c^\top x\\
+  \st\quad & Ax=b,\\
+  & x\ge0,
+\end{aligned}
+\qquad A\in\R^{m\times n},\quad m\le n,
+\]
+用自由向量 \(\omega\in\R^m\) 组合等式。若 \(c^\top x\ge \omega^\top Ax\)
+对所有 \(x\ge0\) 成立，则 \(A^\top\omega\le c\)。因此标准型 LP 的对偶为
+\[
+\begin{aligned}
+  \max_\omega\quad & b^\top\omega\\
+  \st\quad & A^\top\omega\le c.
+\end{aligned}
+\]
+Lecture 6 中使用的 \(A^\top\lambda+s=c,\ s\ge0\) 正是这个不等式的松弛变量形式。
+\end{Example}
+
+\subsection{Lagrangian 函数与对偶函数}
+
+定义 Lagrangian 函数
+\[
+  \mathcal{L}(x,\lambda,\omega)
+  =
+  f(x)+\sum_{i=1}^m \lambda_i k_i(x)+\sum_{i=1}^p \omega_i h_i(x),
+\]
+其中 \(\lambda\in\R^m\) 对应不等式约束，\(\omega\in\R^p\) 对应等式约束。
+不等式约束采用 \(k_i(x)\le0\) 的约定时，乘子要求 \(\lambda_i\ge0\)。
+
+\begin{Definition}{Lagrangian 对偶函数}{}
+对偶函数定义为
+\[
+  g(\lambda,\omega)=\inf_{x\in\R^n}\mathcal{L}(x,\lambda,\omega).
+\]
+若下确界达到，也可写作 PPT 中的 \(\min_x\mathcal{L}(x,\lambda,\omega)\)。实际使用
+\(\inf\) 更稳妥，因为某些乘子下 Lagrangian 可能无有限极小点。
+\end{Definition}
+
+\begin{Theorem}{Lagrangian 下界性质}{}
+若 \(\lambda\ge0\)，则
+\[
+  g(\lambda,\omega)\le f_\ast.
+\]
+\end{Theorem}
+
+\begin{proof}
+任取可行点 \(x\in\mathcal{F}\)。由于 \(k_i(x)\le0\)、\(\lambda_i\ge0\)，且
+\(h_i(x)=0\)，有
+\[
+  \mathcal{L}(x,\lambda,\omega)
+  =
+  f(x)+\sum_{i=1}^m\lambda_i k_i(x)
+  \le f(x).
+\]
+又 \(g(\lambda,\omega)=\inf_z\mathcal{L}(z,\lambda,\omega)\le
+\mathcal{L}(x,\lambda,\omega)\)，故 \(g(\lambda,\omega)\le f(x)\)。对所有可行
+\(x\) 取下确界得到 \(g(\lambda,\omega)\le f_\ast\)。
+\end{proof}
+
+\subsection{指示函数与线性近似视角}
+
+原问题等价于无约束扩展值问题
+\[
+  \min_{x\in\R^n}
+  f(x)+\sum_{i=1}^m I_-(k_i(x))+\sum_{i=1}^p I_0(h_i(x)),
+\]
+其中
+\[
+  I_-(u)=
+  \begin{cases}
+    0, & u\le0,\\
+    +\infty, & u>0,
+  \end{cases}
+  \qquad
+  I_0(u)=
+  \begin{cases}
+    0, & u=0,\\
+    +\infty, & u\ne0.
+  \end{cases}
+\]
+当 \(\lambda_i\ge0\) 时，对任意 \(u\in\R\) 都有
+\[
+  \lambda_i u\le I_-(u),
+\]
+而对任意 \(\omega_i\in\R\) 都有
+\[
+  \omega_i u\le I_0(u).
+\]
+因此 Lagrangian
+\[
+  f(x)+\sum_{i=1}^m\lambda_i k_i(x)+\sum_{i=1}^p\omega_i h_i(x)
+\]
+可以看作对指示函数约束项的线性下近似。对 \(x\) 再取下确界，就得到一个全局下界。
+
+\subsection{Lagrangian 对偶问题与对偶函数凹性}
+
+为了得到尽可能大的下界，定义 Lagrangian 对偶问题
+\[
+\begin{aligned}
+  g_\ast=\max_{\lambda,\omega}\quad & g(\lambda,\omega)\\
+  \st\quad & \lambda\ge0.
+\end{aligned}
+\]
+由上一节的下界性质，立即有 \(g_\ast\le f_\ast\)。
+
+\begin{Lemma}{对偶函数是凹函数}{}
+函数 \(g:\R^m\times\R^p\to[-\infty,+\infty)\) 是凹函数，即使原问题不是凸问题。
+\end{Lemma}
+
+\begin{proof}
+对固定 \(x\)，\(\mathcal{L}(x,\lambda,\omega)\) 关于 \((\lambda,\omega)\) 是仿射函数。
+对偶函数是这族仿射函数的逐点下确界：
+\[
+  g(\lambda,\omega)=\inf_x\mathcal{L}(x,\lambda,\omega).
+\]
+任取两组乘子 \(u_1=(\lambda^1,\omega^1)\)、\(u_2=(\lambda^2,\omega^2)\) 和
+\(\theta\in[0,1]\)，有
+\[
+\begin{aligned}
+  g(\theta u_1+(1-\theta)u_2)
+  &=\inf_x\bigl[\theta\mathcal{L}(x,u_1)+(1-\theta)\mathcal{L}(x,u_2)\bigr]\\
+  &\ge \theta\inf_x\mathcal{L}(x,u_1)+(1-\theta)\inf_x\mathcal{L}(x,u_2).
+\end{aligned}
+\]
+故 \(g\) 凹。
+\end{proof}
+
+\begin{Example}{等式约束二次问题的对偶}{}
+考虑
+\[
+\begin{aligned}
+  \min_{x\in\R^n}\quad & x^\top x\\
+  \st\quad & Ax=b,
+\end{aligned}
+\qquad A\in\R^{m\times n},\quad b\in\R^m.
+\]
+Lagrangian 为
+\[
+  \mathcal{L}(x,\omega)=x^\top x+\omega^\top(Ax-b).
+\]
+对 \(x\) 最小化，由
+\[
+  2x+A^\top\omega=0
+\]
+得 \(x(\omega)=-\frac12A^\top\omega\)。代回得到
+\[
+  g(\omega)
+  =
+  -\frac14\omega^\top AA^\top\omega-b^\top\omega.
+\]
+因此对偶问题为
+\[
+  \max_{\omega\in\R^m}
+  \left\{
+    -\frac14\omega^\top AA^\top\omega-b^\top\omega
+  \right\}.
+\]
+若 \(A\) 行满秩，则一阶条件给出
+\[
+  \omega^\ast=-2(AA^\top)^{-1}b,\qquad
+  x^\ast=A^\top(AA^\top)^{-1}b,
+\]
+对偶最优值等于原问题最小范数可行解的目标值。
+\end{Example}
+
+\subsection{弱对偶、强对偶与对偶间隙}
+
+弱对偶（weak duality）总是成立：
+\[
+  g_\ast\le f_\ast.
+\]
+这里即使 \(f_\ast=+\infty\) 或 \(g_\ast=-\infty\)，不等式仍按扩展实数意义成立。
+最优对偶间隙定义为
+\[
+  f_\ast-g_\ast.
+\]
+若
+\[
+  f_\ast=g_\ast,
+\]
+则称强对偶（strong duality）成立。强对偶不是一般非凸问题的默认性质，需要额外结构和正则性。
+
+\subsection{几何解释：集合 \texorpdfstring{\(\mathcal{G}\)}{G}}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/2026_05_1/b157e174-b604-4608-933c-ae6ce27f6ef5-17_387_783_213_238.jpg}
+\caption{PPT 中的集合 \(\mathcal{G}\) 几何图：原问题最优值是在满足约束坐标要求的截面上寻找最低的 \(t=f(x)\)。}
+\label{fig:duality-g-set-primal}
+\end{figure}
+
+定义
+\[
+  \mathcal{G}
+  =
+  \{(u,v,t)\in\R^m\times\R^p\times\R:
+  \exists x,\ u_i=k_i(x),\ v_i=h_i(x),\ t=f(x)\}.
+\]
+则
+\[
+  f_\ast=\inf\{t:(u,v,t)\in\mathcal{G},\ u\le0,\ v=0\}.
+\]
+PPT 图片中用 \(p^\ast\) 表示这个原问题最优值。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/2026_05_1/b157e174-b604-4608-933c-ae6ce27f6ef5-18_385_785_169_236.jpg}
+\caption{固定 \((\lambda,\omega)\) 时，\(g(\lambda,\omega)\) 是线性函数
+\((\lambda,\omega,1)^\top(u,v,t)\) 在 \(\mathcal{G}\) 上的最小值，对应一条非竖直支撑超平面。}
+\label{fig:duality-g-set-support}
+\end{figure}
+
+对任意 \((\lambda,\omega)\)，
+\[
+  g(\lambda,\omega)
+  =
+  \inf\{(\lambda,\omega,1)^\top(u,v,t):(u,v,t)\in\mathcal{G}\}.
+\]
+若该值有限，则 \(\mathcal{G}\) 位于超平面
+\[
+  (\lambda,\omega,1)^\top(u,v,t)=g(\lambda,\omega)
+\]
+的一侧。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/2026_05_1/b157e174-b604-4608-933c-ae6ce27f6ef5-19_390_783_169_238.jpg}
+\caption{弱对偶的几何链条：当 \(\lambda\ge0\) 时，可行截面上的目标值不小于支撑超平面给出的下界。}
+\label{fig:duality-g-set-weak}
+\end{figure}
+
+若 \(\lambda\ge0\)，则
+\[
+\begin{aligned}
+  f_\ast
+  &=\inf\{t:(u,v,t)\in\mathcal{G},\ u\le0,\ v=0\}\\
+  &\ge
+  \inf\{(\lambda,\omega,1)^\top(u,v,t):(u,v,t)\in\mathcal{G},\ u\le0,\ v=0\}\\
+  &\ge
+  \inf\{(\lambda,\omega,1)^\top(u,v,t):(u,v,t)\in\mathcal{G}\}\\
+  &=g(\lambda,\omega).
+\end{aligned}
+\]
+第一步不等式使用了 \(u\le0\)、\(v=0\) 和 \(\lambda\ge0\)，因为
+\((\lambda,\omega,1)^\top(u,v,t)=t+\lambda^\top u\le t\)。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/2026_05_1/b157e174-b604-4608-933c-ae6ce27f6ef5-20_386_781_219_238.jpg}
+\caption{单个不等式约束时的二维图示：给定 \(\lambda\ge0\)，斜率为 \(-\lambda\) 的支撑线给出
+\(g(\lambda)\le f_\ast\)。}
+\label{fig:duality-one-constraint}
+\end{figure}
+
+\subsection{几何解释：epigraph variation}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/2026_05_1/b157e174-b604-4608-933c-ae6ce27f6ef5-21_390_769_196_245.jpg}
+\caption{集合 \(\mathcal{A}\) 是 \(\mathcal{G}\) 的上闭包变体：不等式约束坐标和目标值坐标允许向上放松。}
+\label{fig:duality-a-set-primal}
+\end{figure}
+
+定义
+\[
+  \mathcal{A}
+  =
+  \mathcal{G}+\bigl(\R_+^m\times\{0\}\times\R_+\bigr),
+\]
+即
+\[
+\begin{aligned}
+  \mathcal{A}
+  =
+  \{(u,v,t):\exists x,\ 
+  k_i(x)\le u_i,\ i=1,\ldots,m,\ 
+  h_i(x)=v_i,\ i=1,\ldots,p,\ 
+  f(x)\le t\}.
+\end{aligned}
+\]
+于是
+\[
+  f_\ast=\inf\{t:(u,v,t)\in\mathcal{A},\ u\le0,\ v=0\}.
+\]
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/2026_05_1/b157e174-b604-4608-933c-ae6ce27f6ef5-22_394_773_181_241.jpg}
+\caption{在 \(\mathcal{A}\) 上，\(\lambda\ge0\) 保证放松不等式坐标和目标值坐标不会降低线性形式，因此同一支撑超平面解释仍成立。}
+\label{fig:duality-a-set-support}
+\end{figure}
+
+当 \(\lambda\ge0\) 时，
+\[
+  g(\lambda,\omega)
+  =
+  \inf\{(\lambda,\omega,1)^\top(u,v,t):(u,v,t)\in\mathcal{A}\}.
+\]
+由于若 \((u,v,t)\in\mathcal{A}\)，存在 \(x\) 使 \(k(x)\le u\)、\(h(x)=v\)、\(f(x)\le t\)，
+故
+\[
+  \mathcal{L}(x,\lambda,\omega)
+  \le
+  t+\lambda^\top u+\omega^\top v.
+\]
+对 \(x\) 取下确界并再对 \(\mathcal{A}\) 取下确界即可得到等式。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/2026_05_1/b157e174-b604-4608-933c-ae6ce27f6ef5-23_396_780_250_239.jpg}
+\caption{若 \(f,k_i\) 为凸函数且 \(h_i\) 为仿射函数，则 \(\mathcal{A}\) 为凸集；强对偶可由分离超平面思想证明。}
+\label{fig:duality-a-set-convex}
+\end{figure}
+
+\begin{Lemma}{凸问题下 \(\mathcal{A}\) 的凸性}{}
+若 \(f\) 和 \(k_i\) 均为凸函数，\(h_i\) 均为仿射函数，则集合 \(\mathcal{A}\) 是凸集。
+\end{Lemma}
+
+\begin{proof}
+取 \((u^1,v^1,t^1),(u^2,v^2,t^2)\in\mathcal{A}\)，对应点为 \(x^1,x^2\)。令
+\(x^\theta=\theta x^1+(1-\theta)x^2\)，\(\theta\in[0,1]\)。由凸性，
+\[
+  k_i(x^\theta)\le \theta k_i(x^1)+(1-\theta)k_i(x^2)
+  \le \theta u_i^1+(1-\theta)u_i^2,
+\]
+\[
+  f(x^\theta)\le \theta f(x^1)+(1-\theta)f(x^2)
+  \le \theta t^1+(1-\theta)t^2.
+\]
+由 \(h_i\) 仿射，
+\[
+  h_i(x^\theta)=\theta v_i^1+(1-\theta)v_i^2.
+\]
+因此凸组合仍在 \(\mathcal{A}\) 中。
+\end{proof}
+
+\subsection{Slater 条件与强对偶}
+
+\begin{Lemma}{分离超平面定理}{}
+若 \(C,D\subseteq\R^n\) 是非空、凸且不相交的集合，则存在 \(a\ne0\) 和 \(b\)，使得
+\[
+  a^\top x\le b\quad\forall x\in C,\qquad
+  a^\top x\ge b\quad\forall x\in D.
+\]
+超平面 \(\{x:a^\top x=b\}\) 称为分离 \(C\) 和 \(D\) 的超平面。
+\end{Lemma}
+
+\begin{Theorem}{Slater 条件}{}
+若原问题为凸优化问题，即 \(f,k_i\) 为凸函数、\(h_i\) 为仿射函数，并且存在严格可行点
+\(\bar{x}\) 满足
+\[
+  h_i(\bar{x})=0,\qquad k_i(\bar{x})<0,\quad i=1,\ldots,m,
+\]
+则强对偶成立。在适当闭性和可达性条件下，还存在最优对偶乘子。
+\end{Theorem}
+
+\begin{proof}
+这里给出 Boyd--Vandenberghe 证明的核心几何链条。设
+\[
+  B=\{(0,0,s):s<f_\ast\}.
+\]
+集合 \(B\) 与 \(\mathcal{A}\) 不相交；若相交，则存在可行意义下目标值严格小于
+\(f_\ast\) 的点。由于 \(\mathcal{A}\) 凸，\(B\) 也凸，可用分离超平面定理分离二者。
+分离向量可归一化为 \((\lambda,\omega,\alpha)\)。由于 \(B\) 在 \(s\) 方向向下无界，
+必须有 \(\alpha\ge0\)；Slater 严格可行性排除 \(\alpha=0\) 的退化情形，并推出
+\(\lambda\ge0\)。令 \(\alpha=1\) 后，分离不等式给出
+\[
+  t+\lambda^\top u+\omega^\top v\ge f_\ast
+  \qquad \forall (u,v,t)\in\mathcal{A}.
+\]
+按 \(\mathcal{A}\) 与 Lagrangian 的关系，这等价于
+\[
+  g(\lambda,\omega)\ge f_\ast.
+\]
+弱对偶又给出 \(g(\lambda,\omega)\le f_\ast\)，故强对偶成立。
+\end{proof}
+
+\begin{Remark}{弱 Slater 条件的符号约定}{}
+PPT 的 ``Weak Slater's condition'' 页把约束写为 \(c_i(x)\) 并使用了
+\(c_i(x)>0\)、\(c_i(x)\ge0\) 的方向，这与本讲 \(k_i(x)\le0\) 的约定相反。按
+Boyd--Vandenberghe 的常用表述：对凸问题，若非仿射不等式约束可严格满足，而仿射不等式约束
+只需满足可行等号边界，则仍可得到强对偶。复习时重点记住：严格性只需要用于真正凸的非仿射不等式；
+仿射约束可并入等式/仿射可行结构处理。
+\end{Remark}
+
+\subsection{二次例子与信赖域子问题}
+
+\begin{Example}{等式二次问题的最优对偶间隙}{}
+再次考虑
+\[
+  \min_x\ x^\top x\quad\st\quad Ax=b.
+\]
+若 \(A\) 行满秩，则上一节已经给出原最优解
+\[
+  x^\ast=A^\top(AA^\top)^{-1}b
+\]
+和对偶最优乘子
+\[
+  \omega^\ast=-2(AA^\top)^{-1}b.
+\]
+此时
+\[
+  f_\ast=\norm{x^\ast}^2=b^\top(AA^\top)^{-1}b=g_\ast,
+\]
+最优对偶间隙为零。这个例子也说明：等式约束乘子没有符号限制。
+\end{Example}
+
+\begin{Example}{信赖域子问题的对偶}{}
+考虑
+\[
+\begin{aligned}
+  \min_{x\in\R^n}\quad & x^\top A x+2b^\top x\\
+  \st\quad & x^\top x\le1,
+\end{aligned}
+\qquad A=A^\top,
+\]
+其中 \(A\) 可以不正定。这就是半径为 \(1\) 的 trust-region subproblem。Lagrangian 为
+\[
+  \mathcal{L}(x,\lambda)
+  =
+  x^\top A x+2b^\top x+\lambda(x^\top x-1),
+  \qquad \lambda\ge0.
+\]
+若 \(A+\lambda I\succeq0\) 且 \(b\in\operatorname{Range}(A+\lambda I)\)，则
+\[
+  g(\lambda)
+  =
+  -b^\top(A+\lambda I)^\dagger b-\lambda.
+\]
+若 \(A+\lambda I\) 不半正定，或 \(b\notin\operatorname{Range}(A+\lambda I)\)，则
+\(g(\lambda)=-\infty\)。因此对偶可写成
+\[
+  \max_{\lambda\ge0}
+  \left\{
+    -b^\top(A+\lambda I)^\dagger b-\lambda:
+    A+\lambda I\succeq0,\ 
+    b\in\operatorname{Range}(A+\lambda I)
+  \right\}.
+\]
+\end{Example}
+
+\begin{Theorem}{信赖域子问题的全局最优性条件}{}
+向量 \(x^\ast\) 是
+\[
+  \min_{\norm{x}\le1}\ x^\top A x+2b^\top x
+\]
+的全局解，当且仅当 \(x^\ast\) 可行，并存在 \(\lambda\ge0\)，使得
+\[
+  (A+\lambda I)x^\ast=-b,\qquad
+  \lambda(1-\norm{x^\ast})=0,\qquad
+  A+\lambda I\succeq0.
+\]
+\end{Theorem}
+
+\begin{proof}
+先证充分性。任取可行 \(y\)，令 \(d=y-x^\ast\)。由 stationarity 得
+\(Ax^\ast+b=-\lambda x^\ast\)。目标函数差为
+\[
+\begin{aligned}
+  q(y)-q(x^\ast)
+  &=
+  d^\top A d+2(Ax^\ast+b)^\top d\\
+  &=
+  d^\top A d-2\lambda (x^\ast)^\top d.
+\end{aligned}
+\]
+若 \(\lambda=0\)，则 \(q(y)-q(x^\ast)=d^\top A d\ge0\)。若 \(\lambda>0\)，由互补性
+\(\norm{x^\ast}=1\)，且 \(\norm{y}\le1\) 给出
+\[
+  2(x^\ast)^\top d+\norm{d}^2=\norm{y}^2-\norm{x^\ast}^2\le0.
+\]
+因此
+\[
+  -2\lambda (x^\ast)^\top d\ge \lambda\norm{d}^2,
+\]
+从而
+\[
+  q(y)-q(x^\ast)\ge d^\top(A+\lambda I)d\ge0.
+\]
+必要性可由该凸二次球约束问题的 Lagrangian 对偶无间隙性质，或等价地由 trust-region
+子问题的 classical optimality theorem 得到：全局极小点存在一个使二次模型 Hessian
+移位为半正定的乘子 \(\lambda\)，并满足一阶 stationarity 与互补性。
+\end{proof}
+
+\subsection{对偶间隙作为停止准则}
+
+若 \(x\in\mathcal{F}\)、\(\lambda\ge0\)，则弱对偶给出
+\[
+  f(x)-f_\ast\le f(x)-g(\lambda,\omega).
+\]
+因此对任意原始--对偶算法生成的 \((x_k,\lambda_k,\omega_k)\)，只要 \(x_k\) 原始可行、
+\(\lambda_k\ge0\)，并且
+\[
+  f(x_k)-g(\lambda_k,\omega_k)\le\epsilon,
+\]
+就可断言 \(x_k\) 是 \(\epsilon\)-suboptimal，\((\lambda_k,\omega_k)\) 是一个可验证的
+下界证书。若强对偶成立，理论上该证书可以随着算法推进而任意精确。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[xscale=1.0,yscale=0.9]
+  \draw[->] (0,0) -- (7.0,0) node[right] {objective value};
+  \draw[very thick, blue!65!black] (1.1,0.18) -- (1.1,-0.18) node[below] {\(g(\lambda,\omega)\)};
+  \draw[very thick, black] (3.9,0.18) -- (3.9,-0.18) node[below] {\(f_\ast\)};
+  \draw[very thick, red!80!black] (5.9,0.18) -- (5.9,-0.18) node[below] {\(f(x)\)};
+  \draw[decorate,decoration={brace,amplitude=5pt},thick] (1.1,0.65) -- (5.9,0.65)
+    node[midway,above=7pt] {\(f(x)-g(\lambda,\omega)\): computable certificate};
+  \draw[decorate,decoration={brace,mirror,amplitude=5pt},thick] (3.9,-0.75) -- (5.9,-0.75)
+    node[midway,below=7pt] {\(f(x)-f_\ast\): true error};
+  \node[align=center] at (3.45,1.55) {weak duality gives\\ \(g(\lambda,\omega)\le f_\ast\le f(x)\)};
+\end{tikzpicture}
+\caption{对偶间隙证书：若 \(x\) 原始可行、\((\lambda,\omega)\) 对偶可行，则可计算量 \(f(x)-g(\lambda,\omega)\) 总是上界控制真实次优性 \(f(x)-f_\ast\)。}
+\label{fig:duality-gap-certificate}
+\end{figure}
+
+\begin{Remark}{证书需要可行性}{}
+上述停止准则依赖 \(x_k\) 原始可行和 \(\lambda_k\ge0\)。若算法使用 infeasible iterates，
+则通常要改用残差加间隙的综合停止准则；不能只看一个形式上的
+\(f(x_k)-g(\lambda_k,\omega_k)\)。
+\end{Remark}
+
+\subsection{Double dual}
+
+\begin{Theorem}{凸问题的 double dual}{}
+考虑凸原问题
+\[
+\begin{aligned}
+  \min_x\quad & f(x)\\
+  \st\quad & h_i(x)=0,\quad i=1,\ldots,p,\\
+  & k_i(x)\le0,\quad i=1,\ldots,m,
+\end{aligned}
+\]
+其中 \(f,k_i\) 为凸函数，\(h_i\) 为仿射函数。在适当闭性条件下，Lagrangian 对偶问题的
+对偶问题等价于原问题。
+\end{Theorem}
+
+\begin{proof}
+对偶函数可写为
+\[
+  g(\lambda,\omega)
+  =
+  \inf_x
+  \{f(x)+\lambda^\top k(x)+\omega^\top h(x)\}.
+\]
+对偶问题最大化这族下界。对其再取 Lagrangian 对偶，本质上是在所有下界支撑超平面之上恢复
+闭凸集合 \(\mathcal{A}\) 的原始截面。若原问题的值函数/epigraph 已闭凸，则双重支撑恢复
+原集合，即 Fenchel--Moreau 型双共轭思想；于是 double dual 回到原问题。若缺少闭性，严格地说
+得到的是原问题的闭凸化。
+\end{proof}
+
+\begin{Example}{LP 的 double dual}{}
+原问题
+\[
+\begin{aligned}
+  \min_x\quad & c^\top x\\
+  \st\quad & Ax=b,\quad x\ge0,
+\end{aligned}
+\qquad \operatorname{rank}(A)=m
+\]
+的对偶为
+\[
+\begin{aligned}
+  \max_\omega\quad & b^\top\omega\\
+  \st\quad & A^\top\omega\le c.
+\end{aligned}
+\]
+将其改写为最小化形式：
+\[
+\begin{aligned}
+  \min_\omega\quad & -b^\top\omega\\
+  \st\quad & A^\top\omega-c\le0.
+\end{aligned}
+\]
+给不等式乘子 \(x\ge0\)，Lagrangian 为
+\[
+  -b^\top\omega+x^\top(A^\top\omega-c)
+  =
+  (Ax-b)^\top\omega-c^\top x.
+\]
+对自由变量 \(\omega\) 取下确界。若 \(Ax\ne b\)，下确界为 \(-\infty\)；若
+\(Ax=b\)，下确界为 \(-c^\top x\)。因此该最小化问题的对偶为
+\[
+  \max_{x\ge0,\ Ax=b} -c^\top x.
+\]
+这是对 \(-b^\top\omega\) 最小化改写后的对偶。把目标整体乘以 \(-1\)，也就是回到原来
+\(b^\top\omega\) 的最大化方向，得到
+\[
+  \min_{x\ge0,\ Ax=b} c^\top x,
+\]
+即原 LP。
+\end{Example}
+
+\begin{Remark}{本讲复习重点}{}
+复习对偶理论时应优先掌握五个层次：
+\begin{itemize}
+  \item 从下界理解对偶变量：不等式 \(k_i(x)\le0\) 的乘子非负，等式乘子自由；
+  \item 对偶函数：\(g(\lambda,\omega)=\inf_x\mathcal{L}(x,\lambda,\omega)\)，它总是凹函数；
+  \item 弱对偶与证书：任何对偶可行值都是原问题最优值的下界；
+  \item 强对偶条件：凸性加 Slater 严格可行性是最常用的充分条件；
+  \item 几何图像：对偶函数对应 \(\mathcal{G}\) 或 \(\mathcal{A}\) 的非竖直支撑超平面。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+Lagrangian 对偶把约束转化为一族全局下界。弱对偶不需要凸性；强对偶则依赖凸结构和正则性。
+Slater 条件通过排除分离超平面的退化情形保证支撑超平面能在原问题最优截面处给出精确下界。
+对偶间隙不仅是理论量，也是在原始--对偶算法中判断近似最优性的证书。
+\end{Remark}

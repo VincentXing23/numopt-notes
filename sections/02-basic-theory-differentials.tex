@@ -1,0 +1,615 @@
+\section{Lecture 2: 基本理论与微分计算}
+
+\begin{Remark}{来源与参考文献}{}
+本讲根据 PPT \texttt{2026\_02\_1\_Slides\_Grad\_NumOpt} 整理。定义、定理陈述、收敛速度公式以 PPT 为准；教材只用于补全证明细节和逻辑说明。光滑无约束优化中一阶和二阶最优性条件的证明参考
+Nocedal--Wright \cite[Ch.~2]{nocedal_wright_2006}。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_02\_1} 中的主要内容：下降方向、锐角判别、Taylor 定理、
+全局/局部/严格/孤立极小点、驻点、一阶和二阶最优性条件、凸函数的全局极小条件、
+Q/R 收敛速度、微分运算法则、向量梯度与 Hessian、矩阵函数梯度、迹函数例题和乘积空间梯度。
+核心最优性条件的证明按照 NW06 Chapter 2 的标准思路整理。
+\end{Remark}
+
+\subsection{一个代表性的下降法}
+
+线搜索方法（line search method）的基本形式是
+\[
+  x_{k+1}=x_k+\alpha_k p_k,
+\]
+其中 \(p_k\) 是搜索方向（search direction），\(\alpha_k>0\) 是步长（step size）。直观地说，算法先决定“往哪里走”，再决定“走多远”。
+
+\begin{AlgorithmBox}{下降法的基本框架}{}
+给定初始点 \(x_0\) 和初始搜索方向 \(p_0\)，令 \(k=0\)。
+\begin{enumerate}
+  \item 如果当前点已经满足精度要求，则停止。
+  \item 选取合适步长 \(\alpha_k>0\)，令
+  \[
+    x_{k+1}=x_k+\alpha_k p_k.
+  \]
+  \item 在新点 \(x_{k+1}\) 处构造新的下降方向 \(p_{k+1}\)。
+  \item 令 \(k\leftarrow k+1\)，返回第 1 步。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Definition}{下降方向}{}
+设 \(f\in C^1\)，\(p\in\R^n\)。若对所有充分小的 \(\alpha>0\)，都有
+\[
+  f(x+\alpha p)<f(x),
+\]
+则称 \(p\) 是 \(f\) 在 \(x\) 处的下降方向（descent direction）。
+\end{Definition}
+
+下降方向的判别可以通过梯度给出。因为 \(\grad f(x)\) 指向函数一阶增长最快的方向，所以与 \(-\grad f(x)\) 成锐角的方向应当使函数值下降。
+
+\begin{Theorem}{下降方向的夹角判别}{}
+设 \(f\in C^1\)，\(p\in\R^n\)。在当前迭代点 \(x_k\)，若
+\[
+  -p^\top\grad f(x_k)
+  =\norm{p}_2\norm{\grad f(x_k)}_2\cos\theta_k>0,
+\]
+则 \(p\) 是 \(f\) 在 \(x_k\) 处的下降方向。也就是说，若 \(p\) 与
+\(-\grad f(x_k)\) 的夹角 \(\theta_k\) 为锐角，则 \(p\) 是下降方向。
+\end{Theorem}
+
+\begin{proof}
+由假设可知 \(p^\top\grad f(x_k)<0\)。由于 \(\grad f\) 在 \(x_k\) 附近连续，存在 \(\bar{\alpha}>0\)，使得当 \(0<\alpha<\bar{\alpha}\) 且 \(\tau\in(0,1)\) 时，
+\[
+  p^\top \grad f(x_k+\tau\alpha p)<0.
+\]
+由一阶 Taylor 公式可知，对某个依赖于 \(\alpha\) 的
+\(\tau_\alpha\in(0,1)\)，
+\[
+  f(x_k+\alpha p)
+  =f(x_k)+\alpha \grad f(x_k+\tau_\alpha\alpha p)^\top p.
+\]
+上式右端第二项严格小于 \(0\)，因此
+\[
+  f(x_k+\alpha p)<f(x_k),
+\]
+从而 \(p\) 是下降方向。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \draw[gray!35] (0,0) ellipse (2.4 and 1.1);
+  \draw[gray!28] (0,0) ellipse (1.55 and 0.7);
+  \fill (0,0) circle (1.3pt) node[below left] {\(x_k\)};
+  \draw[->, very thick, red!70!black] (0,0) -- (1.15,0.72)
+    node[right] {\(\grad f(x_k)\)};
+  \draw[->, very thick, blue!70!black] (0,0) -- (-1.25,-0.78)
+    node[left] {\(-\grad f(x_k)\)};
+  \draw[->, thick, blue!50!black] (0,0) -- (-1.55,-0.18)
+    node[below] {\(p\)};
+  \draw (-0.72,-0.46) arc[start angle=213,end angle=187,radius=0.85];
+  \node at (-0.9,-0.16) {\(\theta_k<90^\circ\)};
+\end{tikzpicture}
+\caption{下降方向的等高线示意：只要 \(p^\top\grad f(x_k)<0\)，沿足够小正步长移动就进入更低等高线。示意图根据 NW06 Chapter 2 的一阶几何解释绘制 \cite{nocedal_wright_2006}。}
+\label{fig:descent-direction-geometry}
+\end{figure}
+
+\subsection{Taylor 展开}
+
+Taylor 定理是光滑优化中最常用的局部分析工具。它把函数在 \(x+p\) 处的值与 \(x\) 处的梯度、Hessian 联系起来，从而可以判断函数沿某个方向的局部变化。
+
+\begin{Theorem}{多元 Taylor 定理}{}
+设 \(f:\R^n\to\R\)。
+\begin{enumerate}
+  \item 若 \(f\in C^1\) 且 \(p\in\R^n\)，则存在 \(0<\tau<1\)，使得
+  \[
+    f(x+p)=f(x)+\grad f(x+\tau p)^\top p.
+  \]
+  \item 若 \(f\in C^2\) 且 \(p\in\R^n\)，则存在 \(0<\tau<1\)，使得
+  \[
+    f(x+p)
+    =f(x)+\grad f(x)^\top p
+    +\frac12 p^\top \hess f(x+\tau p)p.
+  \]
+  \item 若 \(f\in C^2\)，则
+  \[
+    \grad f(x+p)
+    =\grad f(x)+\int_0^1 \hess f(x+\tau p)p\,d\tau.
+  \]
+\end{enumerate}
+\end{Theorem}
+
+\begin{proof}[证明思路]
+令 \(\phi(t)=f(x+tp)\)，将一元 Taylor 定理用于 \(\phi\) 在区间 \([0,1]\) 上的展开即可得到前两式。第三式来自梯度函数 \(\grad f\) 的积分形式：
+\[
+  \grad f(x+p)-\grad f(x)
+  =\int_0^1 D(\grad f)(x+\tau p)[p]\,d\tau
+  =\int_0^1 \hess f(x+\tau p)p\,d\tau.
+\]
+这里的中间值参数 \(\tau\) 是随 \(x,p\) 变化的；若把步长写成 \(x+\alpha p\)，则相应的中间点应写作
+\(x+\tau_\alpha\alpha p\)，其中 \(\tau_\alpha\in(0,1)\) 一般也随 \(\alpha\) 变化。
+\end{proof}
+
+\subsection{极小点与驻点}
+
+\begin{Definition}{全局极小点}{}
+设 \(f:\R^n\to\R\)。若对所有 \(x\in\R^n\)，都有
+\[
+  f(x^\ast)\le f(x),
+\]
+则称 \(x^\ast\in\R^n\) 是全局极小点（global minimizer）。
+\end{Definition}
+
+\begin{Definition}{局部、严格局部与孤立局部极小点}{}
+设 \(f:\R^n\to\R\)。若存在 \(x^\ast\) 的某个邻域
+\(\mathcal{N}_{x^\ast}\)，使得对所有 \(x\in\mathcal{N}_{x^\ast}\)，都有
+\[
+  f(x^\ast)\le f(x),
+\]
+则称 \(x^\ast\) 是局部极小点（local minimizer）。进一步：
+\begin{itemize}
+  \item 若对该邻域中的所有
+  \(x\in\mathcal{N}_{x^\ast}\setminus\{x^\ast\}\) 满足
+  \(f(x^\ast)<f(x)\)，则称 \(x^\ast\) 是严格局部极小点（strict local minimizer）；
+  \item 若 \(x^\ast\) 是该邻域中唯一的局部极小点，则称 \(x^\ast\) 是孤立局部极小点（isolated local minimizer）。
+\end{itemize}
+\end{Definition}
+
+\begin{Remark}{严格局部极小点的语义}{}
+PPT 中严格局部极小点写作在邻域 \(\mathcal{N}_{x^\ast}\) 内满足
+\(f(x^\ast)<f(x)\)。由于取 \(x=x^\ast\) 时严格不等式不可能成立，正文已按标准定义
+修正为：对邻域内所有 \(x\ne x^\ast\) 的点，有 \(f(x^\ast)<f(x)\)。
+\end{Remark}
+
+\begin{Definition}{驻点}{}
+若
+\[
+  \grad f(x^\ast)=0,
+\]
+则称 \(x^\ast\) 是 \(f\) 的驻点（stationary point）。
+\end{Definition}
+
+驻点只是候选点，不一定是极小点。例如 \(f(x)=x^3\) 在 \(x=0\) 处满足 \(f'(0)=0\)，但 \(0\) 不是局部极小点。
+
+\subsection{最优性条件}
+
+光滑无约束优化的基本问题是
+\[
+  \min_{x\in\R^n} f(x).
+\]
+最优性条件说明局部极小点必须满足什么性质，以及哪些性质足以保证局部极小。
+
+\begin{Theorem}{一阶必要条件}{}
+设 \(f\in C^1\) 于 \(x^\ast\) 的某个邻域内。若 \(x^\ast\) 是局部极小点，则
+\[
+  \grad f(x^\ast)=0.
+\]
+也就是说，\(x^\ast\) 是驻点。
+\end{Theorem}
+
+\begin{proof}
+反设 \(\grad f(x^\ast)\ne0\)。取
+\[
+  p=-\grad f(x^\ast),
+\]
+则
+\[
+  p^\top\grad f(x^\ast)
+  =-\norm{\grad f(x^\ast)}^2<0.
+\]
+由下降方向判别，\(p\) 是 \(x^\ast\) 处的下降方向。因此对充分小的 \(\alpha>0\)，有
+\[
+  f(x^\ast+\alpha p)<f(x^\ast),
+\]
+这与 \(x^\ast\) 是局部极小点矛盾。故 \(\grad f(x^\ast)=0\)。
+\end{proof}
+
+\begin{Theorem}{二阶必要条件}{}
+设 \(f\in C^2\) 于 \(x^\ast\) 的某个邻域内。若 \(x^\ast\) 是局部极小点，则
+\[
+  \grad f(x^\ast)=0,\qquad \hess f(x^\ast)\succeq0.
+\]
+\end{Theorem}
+
+\begin{proof}
+一阶必要条件已经给出 \(\grad f(x^\ast)=0\)。下面证明 Hessian 半正定。若 \(\hess f(x^\ast)\) 不是半正定，则存在 \(p\in\R^n\)，使得
+\[
+  p^\top\hess f(x^\ast)p<0.
+\]
+由 \(\hess f\) 的连续性可知，当 \(t>0\) 足够小时，
+\[
+  p^\top\hess f(x^\ast+tp)p<0.
+\]
+由二阶 Taylor 公式，对充分小的 \(\alpha>0\)，存在 \(\tau\in(0,1)\)，使得
+\[
+\begin{aligned}
+  f(x^\ast+\alpha p)
+  &=f(x^\ast)+\alpha\grad f(x^\ast)^\top p
+    +\frac12\alpha^2 p^\top
+    \hess f(x^\ast+\tau\alpha p)p  \\
+  &=f(x^\ast)
+    +\frac12\alpha^2 p^\top
+    \hess f(x^\ast+\tau\alpha p)p
+  < f(x^\ast).
+\end{aligned}
+\]
+这与 \(x^\ast\) 的局部极小性矛盾。因此 \(\hess f(x^\ast)\succeq0\)。
+\end{proof}
+
+\begin{Theorem}{二阶充分条件}{}
+设 \(f\in C^2\) 于 \(x^\ast\) 的某个邻域内。若
+\[
+  \grad f(x^\ast)=0,\qquad \hess f(x^\ast)\succ0,
+\]
+则 \(x^\ast\) 是严格局部极小点。
+\end{Theorem}
+
+\begin{proof}
+由于 \(\hess f(x^\ast)\succ0\)，且 \(\hess f\) 连续，存在 \(x^\ast\) 的某个邻域，使得该邻域内的 Hessian 仍保持正定。对任意充分小且非零的 \(p\)，二阶 Taylor 公式给出
+\[
+  f(x^\ast+p)-f(x^\ast)
+  =\frac12 p^\top\hess f(x^\ast+\tau p)p
+\]
+其中 \(\tau\in(0,1)\)。由于 \(x^\ast+\tau p\) 仍在上述邻域中，故
+\[
+  p^\top\hess f(x^\ast+\tau p)p>0.
+\]
+于是 \(f(x^\ast+p)>f(x^\ast)\)，这说明 \(x^\ast\) 是严格局部极小点。
+\end{proof}
+
+\begin{Remark}{必要条件与充分条件的区别}{}
+二阶充分条件不是必要条件。例如 \(f(x)=x^4\) 在 \(x^\ast=0\) 处有严格局部极小点，但 \(f''(0)=0\)，并不满足二阶充分条件。
+\end{Remark}
+
+\begin{Definition}{凸函数}{}
+函数 \(f:\R^n\to\R\) 称为凸函数（convex function），如果对任意 \(x,y\in\R^n\) 和任意 \(\alpha\in[0,1]\)，都有
+\[
+  f(\alpha x+(1-\alpha)y)
+  \le \alpha f(x)+(1-\alpha)f(y).
+\]
+若 \(-f\) 是凸函数，则称 \(f\) 是凹函数（concave function）。
+\end{Definition}
+
+\begin{Theorem}{凸函数的全局极小条件}{}
+若 \(f\) 是凸函数，则任意局部极小点都是全局极小点。若进一步 \(f\in C^1\)，则任意驻点都是全局极小点。
+\end{Theorem}
+
+\begin{proof}
+先证明局部极小点必为全局极小点。反设 \(x^\ast\) 是局部极小点但不是全局极小点，则存在 \(z\)，使得
+\[
+  f(z)<f(x^\ast).
+\]
+对 \(\alpha\in(0,1]\)，令
+\[
+  x_\alpha=(1-\alpha)x^\ast+\alpha z.
+\]
+由凸性可得
+\[
+  f(x_\alpha)
+  \le (1-\alpha)f(x^\ast)+\alpha f(z)
+  < f(x^\ast).
+\]
+当 \(\alpha\) 充分小时，\(x_\alpha\) 落在 \(x^\ast\) 的任意给定邻域内，这与局部极小性矛盾。
+
+再证明驻点为全局极小点。先说明可微凸函数的一阶不等式。对任意 \(z\in\R^n\)，令
+\(\psi(t)=f(x^\ast+t(z-x^\ast))\)。由凸性，
+\[
+  \frac{\psi(t)-\psi(0)}{t}
+  \le \psi(1)-\psi(0),
+  \qquad 0<t\le1.
+\]
+令 \(t\downarrow0\)，得到
+\[
+  \grad f(x^\ast)^\top(z-x^\ast)
+  \le f(z)-f(x^\ast).
+\]
+若 \(f\in C^1\) 且 \(\grad f(x^\ast)=0\)，则
+\[
+  f(z)\ge f(x^\ast)+\grad f(x^\ast)^\top(z-x^\ast)
+  =f(x^\ast),\qquad \forall z\in\R^n.
+\]
+因此 \(x^\ast\) 是全局极小点。
+\end{proof}
+
+\subsection{收敛速度}
+
+算法分析中常用误差序列来描述收敛速度。若 \(x_k\to x^\ast\)，可取
+\[
+  e_k=\norm{x_k-x^\ast};
+\]
+若只关注函数值，也可取
+\[
+  e_k=|f(x_k)-f(x^\ast)|.
+\]
+下面假设 \(e_k\ge0\) 且 \(e_k\to0\)。
+
+\begin{Definition}{Q 收敛阶与 R 收敛阶}{}
+常见的 Q 收敛阶（quotient rate）定义如下：
+\begin{itemize}
+  \item Q-次线性收敛（Q-sublinear）：
+  \[
+    \lim_{k\to\infty}\frac{e_{k+1}}{e_k}=1;
+  \]
+  \item Q-线性收敛（Q-linear）：
+  \[
+    \limsup_{k\to\infty}\frac{e_{k+1}}{e_k}<\delta<1;
+  \]
+  \item Q-超线性收敛（Q-superlinear）：
+  \[
+    \lim_{k\to\infty}\frac{e_{k+1}}{e_k}=0;
+  \]
+  \item Q-二次收敛（Q-quadratic）：
+  \[
+    \limsup_{k\to\infty}\frac{e_{k+1}}{e_k^2}<C.
+  \]
+\end{itemize}
+若存在控制序列 \(\epsilon_k\)，使得对充分大的 \(k\) 有
+\[
+  0\le e_k\le\epsilon_k,
+\]
+且 \(\epsilon_k\) 具有某种 Q 收敛阶，则称 \(e_k\) 具有相应的 R 收敛阶（root rate）。
+\end{Definition}
+
+\begin{Remark}{不同收敛阶的关系}{}
+在常见渐近意义下，Q-二次收敛强于 Q-超线性收敛，Q-超线性收敛强于 Q-线性收敛。R 收敛阶通常弱于对应的 Q 收敛阶，因为它只要求误差被某个具有相应 Q 收敛阶的控制序列上界控制。
+\end{Remark}
+
+\subsection{微分、梯度与 Hessian}
+
+为了计算和分析优化算法，需要熟练掌握向量函数与矩阵函数的微分表示。
+
+\begin{Definition}{Fréchet 微分与方向导数}{}
+设 \(U\subseteq\R^n\) 是开集，\(F:U\to\R^m\)。若存在线性映射 \(DF(x)\)，使得
+\[
+  F(x+h)=F(x)+DF(x)[h]+o(\norm{h}),
+\]
+则称 \(DF(x)\) 是 \(F\) 在 \(x\) 处的 Fréchet 微分（Fréchet derivative）。
+
+对标量函数 \(f\)，若极限存在，则
+\[
+  Df(x)[d]
+  =\lim_{t\downarrow0}\frac{f(x+td)-f(x)}{t}
+\]
+称为 \(f\) 在 \(x\) 处沿方向 \(d\) 的方向导数（directional derivative）。若 \(f\) Fréchet 可微，则方向导数就是微分 \(Df(x)\) 对方向 \(d\) 的作用。
+\end{Definition}
+
+\begin{Definition}{梯度与 Hessian}{}
+对 \(f:\R^n\to\R\)，若 \(f\in C^1\)，其梯度（gradient）定义为
+\[
+  \grad f(x)
+  =
+  \left(
+    \frac{\partial f}{\partial x_1}(x),
+    \ldots,
+    \frac{\partial f}{\partial x_n}(x)
+  \right)^\top.
+\]
+若 \(f\in C^2\)，其 Hessian 矩阵定义为
+\[
+  \hess f(x)
+  =
+  \left[
+    \frac{\partial^2 f}{\partial x_i\partial x_j}(x)
+  \right]_{i,j}.
+\]
+当 \(f\in C^2\) 时，\(\hess f(x)\) 是对称矩阵。
+\end{Definition}
+
+\begin{Proposition}{微分表示}{}
+若 \(f\in C^1\)，则
+\[
+  Df(x)[d]=\grad f(x)^\top d,\qquad \forall d\in\R^n.
+\]
+若 \(f\in C^2\)，则
+\[
+  D(\grad f)(x)[d]=\hess f(x)d,\qquad \forall d\in\R^n.
+\]
+\end{Proposition}
+
+\begin{Proposition}{常用微分法则}{}
+对维数相容的可微映射，有：
+\begin{enumerate}
+  \item 若 \(F\) 是线性映射，则
+  \[
+    DF(x)[z]=F(z).
+  \]
+  \item 链式法则（chain rule）：若 \(\operatorname{range}(F)\subseteq\operatorname{dom}(G)\)，则
+  \[
+    D(G\circ F)(x)[z]
+    =DG(F(x))[DF(x)[z]].
+  \]
+  \item 乘积法则（product rule）：若 \(\bullet\) 表示双线性运算，则
+  \[
+    D(F\bullet G)(x)[z]
+    =DF(x)[z]\bullet G(x)+F(x)\bullet DG(x)[z].
+  \]
+\end{enumerate}
+\end{Proposition}
+
+\subsection{向量与矩阵函数例题}
+
+\begin{Example}{二次型函数}{}
+设
+\[
+  f(x)=\frac12 x^\top A x,\qquad x\in\R^n,\quad A\in\R^{n\times n},\quad A=A^\top.
+\]
+则
+\[
+  \grad f(x)=Ax,\qquad \hess f(x)=A.
+\]
+\end{Example}
+
+\begin{proof}
+对任意方向 \(d\)，有
+\[
+  Df(x)[d]
+  =\frac12(d^\top Ax+x^\top A d)
+  =d^\top Ax,
+\]
+其中用到了 \(A=A^\top\)。由 \(Df(x)[d]=\grad f(x)^\top d\)，可得 \(\grad f(x)=Ax\)。再对 \(\grad f(x)=Ax\) 求微分，得到
+\[
+  D(\grad f)(x)[d]=Ad,
+\]
+因此 \(\hess f(x)=A\)。
+\end{proof}
+
+\begin{Example}{Frobenius 范数函数}{}
+设
+\[
+  f(x)=\frac12\norm{(xx^\top-I_n)A}_F^2,\qquad
+  x\in\R^n,\quad A\in\R^{n\times n},\quad C:=AA^\top.
+\]
+记 \(M=xx^\top-I_n\)。则
+\[
+  \grad f(x)
+  =\bigl(MC+CM\bigr)x
+  =x(x^\top Cx)+(\norm{x}^2-2)Cx.
+\]
+Hessian 在方向 \(d\) 上的作用为
+\[
+  \hess f(x)d
+  =(x^\top Cx)d+2x(x^\top Cd)
+  +2(Cx)(x^\top d)+(\norm{x}^2-2)Cd.
+\]
+\end{Example}
+
+\begin{proof}
+由于 \(M=M^\top\)、\(C=C^\top\)，有
+\[
+  f(x)
+  =\frac12\trace(A^\top M^2A)
+  =\frac12\trace(M^2C).
+\]
+对 \(x\) 作方向扰动 \(x+td\)。为避免把方向向量 \(d\) 与微分符号混淆，记 \(M\) 的方向微分为 \(\Delta M[d]\)，则
+\[
+  \Delta M[d]=d x^\top+x d^\top.
+\]
+由迹的循环不变性和乘积法则可得
+\[
+  Df(x)[d]
+  =\frac12\trace\bigl(\Delta M[d](MC+CM)\bigr).
+\]
+矩阵 \(MC+CM\) 是对称的，因此
+\[
+  Df(x)[d]=d^\top(MC+CM)x.
+\]
+于是
+\[
+  \grad f(x)=(MC+CM)x.
+\]
+将 \(M=xx^\top-I_n\) 代入并整理，得到
+\[
+  \grad f(x)
+  =x(x^\top Cx)+(\norm{x}^2-2)Cx.
+\]
+再对该梯度表达式沿方向 \(d\) 求微分：
+\[
+\begin{aligned}
+  D(\grad f)(x)[d]
+  &=
+  d(x^\top Cx)+x\bigl(2x^\top Cd\bigr)
+  +2(x^\top d)Cx+(\norm{x}^2-2)Cd  \\
+  &=
+  (x^\top Cx)d+2x(x^\top Cd)
+  +2(Cx)(x^\top d)+(\norm{x}^2-2)Cd,
+\end{aligned}
+\]
+这就是 Hessian 的方向作用。
+\end{proof}
+
+\begin{Definition}{矩阵函数的梯度}{}
+对矩阵变量函数 \(f:\R^{m\times n}\to\R\)，梯度 \(\grad f(X)\) 是满足
+\[
+  Df(X)[V]=\trace(\grad f(X)^\top V),
+  \qquad \forall V\in\R^{m\times n},
+\]
+的矩阵。这里使用的是 Frobenius 内积
+\[
+  \langle U,V\rangle=\trace(U^\top V).
+\]
+同样的思想也可以推广到张量空间、复矩阵空间和多个变量组成的乘积空间。
+\end{Definition}
+
+\begin{Example}{迹二次型矩阵函数}{}
+设
+\[
+  f(X)=\trace(X^\top A X D).
+\]
+其中 \(X\in\R^{n\times p}\)，\(A\in\R^{n\times n}\)，\(A=A^\top\)，
+\[
+  D=\diag(\sigma_1,\ldots,\sigma_p),\qquad \sigma_1<\cdots<\sigma_p.
+\]
+则
+\[
+  \grad f(X)=2AXD,\qquad \hess f(X)[V]=2AVD.
+\]
+\end{Example}
+
+\begin{proof}
+对任意扰动 \(V\)，有
+\[
+\begin{aligned}
+  Df(X)[V]
+  &=\trace(V^\top AXD)+\trace(X^\top AVD) \\
+  &=\trace(V^\top AXD)+\trace(DX^\top AV).
+\end{aligned}
+\]
+由于 \(A=A^\top\)、\(D=D^\top\)，第二项可写成
+\[
+  \trace(DX^\top AV)=\trace((AXD)^\top V).
+\]
+第一项也是 \(\trace((AXD)^\top V)\)，故
+\[
+  Df(X)[V]=2\trace((AXD)^\top V).
+\]
+因此 \(\grad f(X)=2AXD\)。再对 \(2AXD\) 沿方向 \(V\) 求微分，得到
+\[
+  \hess f(X)[V]=2AVD.
+\]
+\end{proof}
+
+\begin{Example}{乘积空间上的双线性函数}{}
+设
+\[
+  f(X,Y)=\trace(X^\top A Y),
+\]
+其中
+\[
+  X\in\R^{m\times k},\qquad
+  Y\in\R^{n\times k},\qquad
+  A\in\R^{m\times n}.
+\]
+则乘积空间上的梯度为
+\[
+  \grad f(X,Y)=(AY,A^\top X).
+\]
+\end{Example}
+
+\begin{proof}
+对扰动 \((U,V)\)，有
+\[
+\begin{aligned}
+  Df(X,Y)[U,V]
+  &=\trace(U^\top AY)+\trace(X^\top AV)  \\
+  &=\trace((AY)^\top U)+\trace((A^\top X)^\top V).
+\end{aligned}
+\]
+因此，关于 \(X\) 的梯度分量为 \(AY\)，关于 \(Y\) 的梯度分量为 \(A^\top X\)，即
+\[
+  \grad f(X,Y)=(AY,A^\top X).
+\]
+\end{proof}
+
+\begin{Remark}{本讲复习重点}{}
+复习本讲时应优先掌握六类基础工具：
+\begin{itemize}
+  \item 下降方向判别：\(\nabla f(x)^\top p<0\) 给出局部下降；
+  \item Taylor 定理：一阶和二阶展开如何连接函数值变化、梯度和 Hessian；
+  \item 无约束最优性条件：局部极小点的一阶必要条件、二阶必要条件和二阶充分条件；
+  \item 凸函数结论：凸可微函数中驻点即全局极小点；
+  \item Q-收敛和 R-收敛的定义与区别；
+  \item 向量、矩阵和乘积空间上的微分、梯度与 Hessian 计算。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+本讲把优化算法分析所需的微分语言固定下来。下降方向解释了迭代为什么可能降低目标值；
+Taylor 展开把局部函数值变化转化为梯度和 Hessian 的代数条件；矩阵微分则保证后续算法中的
+复杂目标仍能系统地求梯度和曲率。这些工具共同服务于最优性条件和收敛性证明。
+\end{Remark}

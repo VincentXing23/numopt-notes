@@ -1,0 +1,784 @@
+\clearpage
+\section[Lecture 7: 二次规划]{Lecture 7: 二次规划、主动集法与内点法}
+
+\begin{Remark}{来源与参考文献}{}
+本讲的模型、算法框架和主要公式以 PPT
+\texttt{2026\_03\_3\_Slides\_Grad\_NumOpt} 为准。等式约束 QP、KKT
+系统的 Schur-complement 与 null-space 解法、凸 QP 主动集法主要参考 NW06
+Chapter 16 \cite{nocedal_wright_2006}。内点法部分沿用上一讲线性规划中的原始--对偶
+Newton 思路，只把线性目标替换为二次目标，并保留 PPT 中关于 predictor--corrector
+实现的主要步骤。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_03\_3} 的主要内容：二次规划模型、凸/严格凸 QP 分类、
+等式约束 QP 的 KKT 系统、Schur complement 解法、null-space 解法、凸 QP 的 KKT 条件、
+主动集方法、工作集更新、blocking constraint、约束删除准则、warm start 思想、
+内点法 KKT 方程、互补条件线性化、predictor--corrector 步和 fraction-to-the-boundary 步长。
+\end{Remark}
+
+\subsection{二次规划模型}
+
+\begin{Definition}{一般二次规划}{}
+二次规划（quadratic programming, QP）指目标函数为二次函数、约束为线性等式和线性不等式的问题。本讲采用 PPT 的不等式方向：
+\[
+\begin{array}{ll}
+  \min_x & q(x)=\dfrac12 x^\top Gx+c^\top x\\
+  \text{s.t.} & a_i^\top x=b_i,\qquad i\in\mathcal{E},\\
+              & a_i^\top x\ge b_i,\qquad i\in\mathcal{I},
+\end{array}
+\]
+其中 \(x,c,a_i\in\R^n\)，\(b_i\in\R\)，集合 \(\mathcal{E}\) 和
+\(\mathcal{I}\) 分别表示等式约束与不等式约束指标，矩阵
+\(G\in\R^{n\times n}\) 对称。
+\end{Definition}
+
+\begin{Remark}{QP 的凸性分类}{}
+若 \(G\succeq0\)，则 \(q\) 为凸函数，上述问题称为凸二次规划（convex QP）。若
+\(G\succ0\)，则目标严格凸，称为严格凸 QP；在可行集非空时，最优解若存在则唯一。若
+\(G\) 不定，则问题可能有多个驻点和多个局部极小点，算法与全局求解都更困难。本讲算法主要针对凸 QP。
+\end{Remark}
+
+QP 是约束优化中的核心子问题。在线性规划中目标只有 \(c^\top x\)，而 QP 多了曲率矩阵
+\(G\)。这一个矩阵使得算法需要同时处理线性约束几何和目标曲率；例如 SQP 方法中的每一步常常就要求解一个 QP 子问题。
+
+\subsection{等式约束 QP}
+
+先考虑只有等式约束的特殊情形：
+\[
+\begin{array}{ll}
+  \min_x & q(x)=\dfrac12 x^\top Gx+c^\top x\\
+  \text{s.t.} & Ax=b,
+\end{array}
+\]
+其中 \(A\in\R^{m\times n}\)，\(b\in\R^m\)。除非特别说明，下面假设 \(A\) 满行秩。
+
+\begin{Definition}{等式约束 QP 的 KKT 系统}{}
+取 Lagrange 函数
+\[
+  \mathcal{L}(x,\lambda)=q(x)-\lambda^\top(Ax-b).
+\]
+一阶条件为
+\[
+  Gx+c-A^\top\lambda=0,\qquad Ax=b.
+\]
+令 \(v=-\lambda\)，可写成 PPT 常用的对称线性系统
+\[
+  \begin{bmatrix}
+    G&A^\top\\
+    A&0
+  \end{bmatrix}
+  \begin{bmatrix}
+    x\\ v
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    -c\\ b
+  \end{bmatrix}.
+\]
+其中
+\[
+  K=\begin{bmatrix}G&A^\top\\ A&0\end{bmatrix}
+\]
+称为 KKT 矩阵。
+\end{Definition}
+
+\begin{Definition}{约化 Hessian}{}
+设 \(Z\in\R^{n\times(n-m)}\) 的列构成 \(A\) 的零空间基，即
+\[
+  AZ=0,\qquad \operatorname{rank}(Z)=n-m.
+\]
+矩阵
+\[
+  Z^\top GZ
+\]
+称为等式约束 QP 的约化 Hessian（reduced Hessian）。它描述目标曲率在可行方向空间
+\(\{d:Ad=0\}\) 上的限制。
+\end{Definition}
+
+\begin{Lemma}{KKT 矩阵非奇异性}{}
+设 \(A\) 满行秩，且 \(Z^\top GZ\succ0\)。则
+\[
+  K=\begin{bmatrix}G&A^\top\\ A&0\end{bmatrix}
+\]
+非奇异，因此存在唯一向量对 \((x^\ast,\lambda^\ast)\) 满足 PPT 中的 KKT 线性系统。
+\end{Lemma}
+
+\begin{proof}
+若
+\[
+  \begin{bmatrix}G&A^\top\\ A&0\end{bmatrix}
+  \begin{bmatrix}w\\ y\end{bmatrix}
+  =
+  \begin{bmatrix}0\\0\end{bmatrix},
+\]
+则 \(Aw=0\)，所以 \(w=Zu\)。用左乘 \((w^\top,y^\top)\) 得
+\[
+  0=w^\top Gw=u^\top Z^\top GZu.
+\]
+由 \(Z^\top GZ\succ0\) 可得 \(u=0\)，于是 \(w=0\)。再由
+\[
+  A^\top y=0
+\]
+和 \(A\) 满行秩可知 \(y=0\)。故 \(K\) 的零空间只有零向量，因而 \(K\) 非奇异。
+\end{proof}
+
+\begin{Theorem}{等式约束 QP 的唯一全局解}{}
+设 \(A\) 满行秩，且 \(Z^\top GZ\succ0\)。则满足 PPT 中 KKT 线性系统
+\[
+  \begin{bmatrix}
+    G&A^\top\\
+    A&0
+  \end{bmatrix}
+  \begin{bmatrix}
+    x^\ast\\ v^\ast
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    -c\\ b
+  \end{bmatrix},
+\]
+的向量 \(x^\ast\) 是等式约束 QP 的唯一全局最优解。
+\end{Theorem}
+
+\begin{proof}
+任取另一个可行点 \(x\)，令 \(p=x-x^\ast\)。由 \(Ax=Ax^\ast=b\) 得
+\[
+  Ap=0.
+\]
+利用二次函数展开，
+\[
+\begin{aligned}
+  q(x)
+  &=
+  q(x^\ast)+(Gx^\ast+c)^\top p+\frac12 p^\top Gp.
+\end{aligned}
+\]
+KKT 条件给出 \(Gx^\ast+c=-A^\top v^\ast\)，故
+\[
+  (Gx^\ast+c)^\top p=-(v^\ast)^\top Ap=0.
+\]
+于是
+\[
+  q(x)=q(x^\ast)+\frac12p^\top Gp.
+\]
+又 \(p=Zu\)，从而
+\[
+  p^\top Gp=u^\top Z^\top GZu\ge0,
+\]
+且等号仅在 \(u=0\)、即 \(x=x^\ast\) 时成立。因此 \(x^\ast\) 是唯一全局最优解。
+\end{proof}
+
+\begin{Remark}{半正定与不定的区别}{}
+若 \(Z^\top GZ\succeq0\) 但有零特征值，则 KKT 解可能仍是全局极小点，但不一定唯一。若约化 Hessian 有负曲率方向，则 KKT 点只能说明一阶驻点，不能保证局部极小。
+\end{Remark}
+
+\subsection{KKT 线性系统的求解}
+
+等式约束 QP 的核心计算是求解鞍点型线性系统。为统一记号，写作
+\[
+  \begin{bmatrix}
+    G&A^\top\\
+    A&0
+  \end{bmatrix}
+  \begin{bmatrix}
+    u\\ v
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    a\\ b
+  \end{bmatrix}.
+\]
+由于 \(K\) 通常是不定矩阵，不能直接用 Cholesky 分解整个矩阵；实际算法要利用块结构。
+
+\begin{AlgorithmBox}{Schur-complement 方法}{}
+若 \(G\succ0\)，由第一行得到
+\[
+  Gu=a-A^\top v.
+\]
+代入第二行 \(Au=b\)，得到 Schur 补系统
+\[
+  AG^{-1}A^\top v=AG^{-1}a-b.
+\]
+求出 \(v\) 后，再解
+\[
+  Gu=a-A^\top v
+\]
+得到 \(u\)。
+\end{AlgorithmBox}
+
+当 \(G\) 易于求逆或易于解线性方程，并且 \(m\) 相对较小时，Schur-complement 方法很自然。若
+\(G=LL^\top\)，可以通过多次三角求解形成 \(AG^{-1}A^\top\)，再对较小的
+\(m\times m\) 系统做 Cholesky 分解。缺点是 \(AG^{-1}A^\top\) 可能病态，形成它也可能破坏稀疏性。
+
+\begin{AlgorithmBox}{Null-space 方法}{}
+设 \(Z\) 是 \(A\) 的零空间基，再取 \(Y\in\R^{n\times m}\) 使得
+\([Y,Z]\) 非奇异。将
+\[
+  u=Yu_y+Zu_z
+\]
+代入 KKT 系统。由 \(Au=b\) 得
+\[
+  AYu_y=b.
+\]
+再把第一行左乘 \(Z^\top\)，得到约化系统
+\[
+  (Z^\top GZ)u_z=Z^\top a-Z^\top GYu_y.
+\]
+求出 \(u_y,u_z\) 后令 \(u=Yu_y+Zu_z\)，再由
+\[
+  (AY)^\top v=Y^\top(a-Gu)
+\]
+恢复乘子 \(v\)。
+\end{AlgorithmBox}
+
+Null-space 方法不要求 \(G\) 本身正定，只需要 \(Z^\top GZ\succ0\)。它特别适合自由度
+\(n-m\) 较小的情形；主要代价在于构造或隐式应用 \(Z\)，以及求解约化 Hessian 系统。
+
+\begin{Remark}{直接法与迭代法的取舍}{}
+若 \(G\succ0\) 且 \(AG^{-1}A^\top\) 便宜，则优先考虑 Schur-complement 方法；否则 null-space
+方法通常更稳妥。大型问题中也可用迭代法：例如在约化系统
+\[
+  Z^\top GZ\,u_z=r
+\]
+上使用 CG。若直接在完整 KKT 系统上迭代，由于矩阵不定，通常需要 GMRES、MINRES
+或其他适合鞍点系统的 Krylov 方法，而不是普通 CG。
+\end{Remark}
+
+\subsection{主动集法}
+
+现在回到含不等式约束的一般 QP。主动集法（active-set method）的基本思想是：猜测最优解处哪些不等式为等式，然后把这些约束暂时当作等式约束来解。
+
+\begin{Definition}{Active set 与 working set}{}
+在可行点 \(x\) 处，主动集定义为
+\[
+  \mathcal{A}(x)=\mathcal{E}\cup
+  \{i\in\mathcal{I}:a_i^\top x=b_i\}.
+\]
+算法中维护的工作集（working set）记为 \(\mathcal{W}_k\)，它由全部等式约束和一部分当前主动的不等式约束组成。通常要求
+\[
+  \{a_i:i\in\mathcal{W}_k\}
+\]
+线性无关。
+\end{Definition}
+
+若最优主动集 \(\mathcal{A}(x^\ast)\) 已知，问题就退化为等式约束 QP。因此主动集法的主要任务不是解一个固定的 KKT 系统，而是在迭代中更新
+\(\mathcal{W}_k\)。
+
+\begin{Definition}{凸 QP 的 KKT 条件}{}
+对一般 QP，令
+\[
+  A_{\mathcal{E}}=\{a_i^\top\}_{i\in\mathcal{E}},
+  \qquad
+  A_{\mathcal{I}}=\{a_i^\top\}_{i\in\mathcal{I}}.
+\]
+KKT 条件可写为
+\[
+\begin{array}{ll}
+  Gx+c-\displaystyle\sum_{i\in\mathcal{E}}a_i s_i
+      -\displaystyle\sum_{i\in\mathcal{I}}a_i\lambda_i=0,\\
+  a_i^\top x=b_i, & i\in\mathcal{E},\\
+  a_i^\top x\ge b_i, & i\in\mathcal{I},\\
+  \lambda_i\ge0, & i\in\mathcal{I},\\
+  \lambda_i(a_i^\top x-b_i)=0, & i\in\mathcal{I}.
+\end{array}
+\]
+若 \(G\succeq0\)，这些条件不仅必要，而且对全局最优也充分。
+\end{Definition}
+
+\subsubsection{工作集子问题与步长}
+
+给定可行点 \(x_k\) 和工作集 \(\mathcal{W}_k\)，定义
+\[
+  g_k=Gx_k+c.
+\]
+主动集法先求解等式约束子问题
+\[
+\begin{array}{ll}
+  \min_p & \dfrac12p^\top Gp+g_k^\top p\\
+  \text{s.t.} & a_i^\top p=0,\qquad i\in\mathcal{W}_k.
+\end{array}
+\]
+记其解为 \(p_k\)。若 \(p_k\ne0\)，沿 \(p_k\) 走时工作集中的约束保持等号成立；其他不等式约束可能阻挡步长。
+
+由于本讲不等式采用 \(a_i^\top x\ge b_i\)，最大可行步长为
+\[
+  \alpha_k
+  =
+  \min\left(
+    1,\;
+    \min_{\substack{i\notin\mathcal{W}_k\\ a_i^\top p_k<0}}
+    \frac{b_i-a_i^\top x_k}{a_i^\top p_k}
+  \right).
+\]
+达到内层最小值的约束称为阻挡约束（blocking constraint）。若 \(\alpha_k<1\)，选取一个阻挡约束加入
+\(\mathcal{W}_k\)。
+
+\subsubsection{乘子检验与删除约束}
+
+若子问题解 \(p_k=0\)，则 \(x_k\) 已经是当前工作集对应等式约束 QP 的解。此时求乘子
+\[
+  \sum_{i\in\mathcal{W}_k}a_i\lambda_i=Gx_k+c.
+\]
+若所有工作集中的不等式乘子都满足
+\[
+  \lambda_i\ge0,\qquad i\in\mathcal{W}_k\cap\mathcal{I},
+\]
+则 \(x_k\) 满足原 QP 的 KKT 条件，是凸 QP 的全局最优解。若存在负乘子，则说明相应不等式约束被错误地保留在工作集中；通常删除最负的乘子对应的约束。
+
+\begin{Theorem}{删除负乘子的下降性质}{}
+设 \(x\) 是可行点，\(\mathcal{W}\) 是工作集，且
+\[
+  a_i^\top x=b_i,\qquad i\in\mathcal{W}.
+\]
+假设 \(\{a_i:i\in\mathcal{W}\}\) 线性无关，并存在 \(j\in\mathcal{W}\cap\mathcal{I}\) 使得
+\(\lambda_j<0\)，其中乘子由
+\[
+  \sum_{i\in\mathcal{W}}a_i\lambda_i=Gx+c
+\]
+给出。删除约束 \(j\) 后求解
+\[
+\begin{array}{ll}
+  p^\ast=\argmin_p & \dfrac12p^\top Gp+(Gx+c)^\top p\\
+  \text{s.t.} & a_i^\top p=0,\qquad i\in\mathcal{W}\setminus\{j\}.
+\end{array}
+\]
+则 \(p^\ast\) 对约束 \(j\) 是可行方向，即
+\[
+  a_j^\top p^\ast\ge0.
+\]
+若约化 Hessian 正定，则
+\[
+  a_j^\top p^\ast>0,
+\]
+并且 \(p^\ast\) 是 \(q\) 的下降方向。
+\end{Theorem}
+
+\begin{proof}
+记 \(p=p^\ast\)。子问题的一阶条件给出某些 \(\tilde{\lambda}_i\)，使
+\[
+  Gp+Gx+c-\sum_{i\in\mathcal{W}\setminus\{j\}}a_i\tilde{\lambda}_i=0.
+\]
+与
+\[
+  Gx+c-\sum_{i\in\mathcal{W}}a_i\lambda_i=0
+\]
+相减并左乘 \(p^\top\)，利用 \(a_i^\top p=0\)（\(i\ne j\)），得到
+\[
+  p^\top Gp+\lambda_j a_j^\top p=0,
+  \qquad\text{即}\qquad
+  -\lambda_j a_j^\top p=p^\top Gp.
+\]
+在 PPT 的正定假设下，约化 Hessian 正定蕴含
+\(p^\top Gp\ge0\)，于是由 \(\lambda_j<0\) 得 \(a_j^\top p\ge0\)。若
+\(a_j^\top p=0\)，则上式给出 \(p^\top Gp=0\)。由于 \(p\) 同时满足
+\(a_i^\top p=0\)（\(i\ne j\)）和 \(a_j^\top p=0\)，即 \(p\) 属于原工作集的零空间，
+正定性推出 \(p=0\)。此时子问题一阶条件为
+\[
+  Gx+c-\sum_{i\in\mathcal{W}\setminus\{j\}}a_i\tilde{\lambda}_i=0.
+\]
+与原乘子方程相减得
+\[
+  \sum_{i\in\mathcal{W}\setminus\{j\}}a_i(\tilde{\lambda}_i-\lambda_i)-a_j\lambda_j=0.
+\]
+由 \(\{a_i:i\in\mathcal{W}\}\) 线性无关可知 \(\lambda_j=0\)，矛盾。因此
+\(a_j^\top p>0\)。另外，正定情形下 \(p\) 是删除约束后子问题的唯一极小点，而 \(p=0\) 也是可行点，因此
+\[
+  \frac12p^\top Gp+(Gx+c)^\top p<0.
+\]
+由 \(p^\top Gp\ge0\) 可得 \((Gx+c)^\top p<0\)，所以 \(p\) 是下降方向。
+\end{proof}
+
+\begin{AlgorithmBox}{QP 主动集法}{}
+给定可行初值 \(x_0\)，选取初始工作集 \(\mathcal{W}_0\subseteq\mathcal{A}(x_0)\)，并保证
+\(\{a_i:i\in\mathcal{W}_0\}\) 线性无关。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 解工作集子问题
+  \[
+  \begin{array}{ll}
+    \min_p & \dfrac12p^\top Gp+(Gx_k+c)^\top p\\
+    \text{s.t.} & a_i^\top p=0,\qquad i\in\mathcal{W}_k.
+  \end{array}
+  \]
+  \item 若 \(p_k=0\)，求乘子
+  \[
+    \sum_{i\in\mathcal{W}_k}a_i\lambda_i=Gx_k+c.
+  \]
+  若 \(\lambda_i\ge0\) 对所有 \(i\in\mathcal{W}_k\cap\mathcal{I}\) 成立，则停止，返回
+  \(x^\ast=x_k\)。否则令
+  \[
+    j\in\argmin_{i\in\mathcal{W}_k\cap\mathcal{I}}\lambda_i,
+  \]
+  并设
+  \[
+    x_{k+1}=x_k,\qquad
+    \mathcal{W}_{k+1}=\mathcal{W}_k\setminus\{j\}.
+  \]
+  \item 若 \(p_k\ne0\)，计算最大可行步长 \(\alpha_k\)，令
+  \[
+    x_{k+1}=x_k+\alpha_kp_k.
+  \]
+  若存在阻挡约束，则把其中一个加入工作集；否则保持工作集不变。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85]
+  \coordinate (A) at (-1.9,-0.4);
+  \coordinate (B) at (1.8,-0.4);
+  \coordinate (C) at (1.35,1.7);
+  \coordinate (D) at (-0.85,2.25);
+  \coordinate (E) at (-2.25,0.85);
+  \fill[orange!10] (A)--(B)--(C)--(D)--(E)--cycle;
+  \draw[thick] (A)--(B)--(C)--(D)--(E)--cycle;
+  \fill (-1.15,0.05) circle (1.4pt) node[below left] {\(x_k\)};
+  \draw[->, very thick, blue!70!black] (-1.15,0.05) -- (1.65,1.35)
+    node[midway,above] {\(p_k\)};
+  \fill (0.74,0.93) circle (1.4pt) node[below right] {\(x_k+\alpha_k p_k\)};
+  \draw[dashed, red!70!black] (0.74,0.93) -- (1.8,1.18)
+    node[right] {阻挡约束};
+  \draw[->, red!70!black] (0.95,0.55) -- (0.58,1.02)
+    node[left] {\(a_i\)};
+  \node at (-1.0,1.85) {当前工作集边界};
+\end{tikzpicture}
+\caption{QP 主动集法中的 blocking constraint：沿工作集子问题方向前进时，最大可行步长由第一个将变为活动的不等式决定。该约束进入下一轮工作集；示意图根据 NW06 Chapter 16 主动集法几何解释绘制 \cite{nocedal_wright_2006}。}
+\label{fig:qp-active-set-blocking}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/textbooks/nw06-fig-16-3-active-set-iterates.jpg}
+\caption{凸 QP 主动集法的典型迭代轨迹：每次在当前工作集对应的面上求等式约束 QP 方向，若遇到 blocking constraint 则加入工作集，否则检查乘子并可能删除约束。图源：NW06 Figure 16.3 \cite{nocedal_wright_2006}，由本地教材转写稿配图整理。}
+\label{fig:nw06-active-set-iterates}
+\end{figure}
+
+\begin{Remark}{有限终止与退化}{}
+严格凸 QP 中，若每个非零下降方向都能取得正步长，则主动集法在有限步内终止。直观理由是：算法只可能访问有限多个线性无关工作集，而每次删除负乘子后若能真正下降，就不会回到同一个工作集的同一个极小值。退化情形下可能出现零步长和循环，实际实现需要类似线性规划中 Bland 规则或扰动策略的防循环机制。
+\end{Remark}
+
+\subsection{二维主动集例子}
+
+PPT 中的例子为
+\[
+\begin{aligned}
+  \min_x\quad
+  q(x)&=(x_1-1)^2+(x_2-2.5)^2\\
+  \text{s.t.}\quad
+  x_1-2x_2+2&\ge0,\\
+  -x_1-2x_2+6&\ge0,\\
+  -x_1+2x_2+2&\ge0,\\
+  x_1&\ge0,\qquad x_2\ge0.
+\end{aligned}
+\]
+写成 QP 形式时，忽略常数项，有
+\[
+  G=2I,\qquad c=(-2,-5)^\top.
+\]
+令五个约束按上面的顺序编号。取
+\[
+  x^0=(2,0)^\top,\qquad \mathcal{W}_0=\{3,5\}.
+\]
+在 \(x^0\) 处，
+\[
+  Gx^0+c=(2,-5)^\top,
+\]
+而
+\[
+  a_3=(-1,2)^\top,\qquad a_5=(0,1)^\top.
+\]
+由
+\[
+  a_3\lambda_3+a_5\lambda_5=Gx^0+c
+\]
+可得
+\[
+  \lambda_3=-2,\qquad \lambda_5=-1,
+\]
+所以先删除约束 3。
+
+\begin{Example}{主动集迭代过程}{}
+\[
+\begin{array}{c|c|c|c|c}
+  k & x^k & \mathcal{W}_k & p^k,\ \alpha_k & \text{操作}\\
+  \hline
+  0 & (2,0)^\top & \{3,5\} & p^0=0 & \lambda_3=-2,\lambda_5=-1,\ \text{删 }3\\
+  1 & (2,0)^\top & \{5\} & p^1=(-1,0)^\top,\ \alpha_1=1
+    & x^2=(1,0)^\top\\
+  2 & (1,0)^\top & \{5\} & p^2=0 & \lambda_5=-5,\ \text{删 }5\\
+  3 & (1,0)^\top & \emptyset & p^3=(0,2.5)^\top,\ \alpha_3=0.6
+    & \text{约束 }1\text{ 阻挡}\\
+  4 & (1,1.5)^\top & \{1\} & p^4=(0.4,0.2)^\top,\ \alpha_4=1
+    & x^5=(1.4,1.7)^\top\\
+  5 & (1.4,1.7)^\top & \{1\} & p^5=0
+    & \lambda_1=0.8,\ \text{停止}
+\end{array}
+\]
+因此最优解为
+\[
+  x^\ast=(1.4,1.7)^\top,
+  \qquad
+  \mathcal{A}(x^\ast)=\{1\}.
+\]
+\end{Example}
+
+第 3 步的步长来自约束 1：
+\[
+  a_1=(1,-2)^\top,\qquad b_1=-2.
+\]
+从 \(x^3=(1,0)^\top\) 沿 \(p^3=(0,2.5)^\top\) 走时，
+\[
+  a_1^\top p^3=-5<0,
+  \qquad
+  \alpha_3=\frac{b_1-a_1^\top x^3}{a_1^\top p^3}
+  =
+  \frac{-2-1}{-5}=0.6.
+\]
+这正是阻挡约束进入工作集的机制。
+
+\subsection{QP 的原始--对偶内点法}
+
+最后讨论 PPT 中的 QP 内点法框架。把不等式写成带松弛变量的等式：
+\[
+  A_{\mathcal{I}}x-b_{\mathcal{I}}-y=0,\qquad y\ge0.
+\]
+其中
+\[
+  A_{\mathcal{E}}=\{a_i^\top\}_{i\in\mathcal{E}},
+  \qquad
+  A_{\mathcal{I}}=\{a_i^\top\}_{i\in\mathcal{I}}.
+\]
+令 \(s\) 为等式约束乘子，\(\lambda\ge0\) 为不等式乘子。KKT 条件为
+\[
+\begin{aligned}
+  Gx+c-A_{\mathcal{E}}^\top s-A_{\mathcal{I}}^\top\lambda&=0,\\
+  A_{\mathcal{E}}x-b_{\mathcal{E}}&=0,\\
+  A_{\mathcal{I}}x-b_{\mathcal{I}}-y&=0,\\
+  y&\ge0,\qquad \lambda\ge0,\\
+  y_i\lambda_i&=0,\qquad i\in\mathcal{I}.
+\end{aligned}
+\]
+
+为避免与 null-space 方法中的 \(Y\) 混淆，下面记
+\[
+  D_y=\diag(y),\qquad D_\lambda=\diag(\lambda).
+\]
+定义残差
+\[
+F(x,y,s,\lambda)=
+\begin{bmatrix}
+  Gx+c-A_{\mathcal{E}}^\top s-A_{\mathcal{I}}^\top\lambda\\
+  A_{\mathcal{E}}x-b_{\mathcal{E}}\\
+  A_{\mathcal{I}}x-b_{\mathcal{I}}-y\\
+  D_\lambda D_y\mathbf{1}
+\end{bmatrix}.
+\]
+KKT 条件就是
+\[
+  F(x,y,s,\lambda)=0,\qquad (y,\lambda)\ge0.
+\]
+
+\begin{Definition}{QP 的中心路径}{}
+对 \(\tau>0\)，扰动互补系统为
+\[
+\begin{aligned}
+  Gx+c-A_{\mathcal{E}}^\top s-A_{\mathcal{I}}^\top\lambda&=0,\\
+  A_{\mathcal{E}}x-b_{\mathcal{E}}&=0,\\
+  A_{\mathcal{I}}x-b_{\mathcal{I}}-y&=0,\\
+  D_\lambda D_y\mathbf{1}&=\tau\mathbf{1},\\
+  y&>0,\qquad \lambda>0.
+\end{aligned}
+\]
+其解随 \(\tau>0\) 变化形成中心路径
+\[
+  \mathcal{C}
+  =
+  \{(x^{(\tau)},y^{(\tau)},s^{(\tau)},\lambda^{(\tau)}):\tau>0\}.
+\]
+在凸性和通常正则性假设下，当 \(\tau\downarrow0\) 时，中心路径趋向 QP 的 KKT 解。
+\end{Definition}
+
+定义对偶度量
+\[
+  \mu=\frac{y^\top\lambda}{m_2},
+\]
+其中 \(m_2=|\mathcal{I}|\)。给定中心化参数 \(\sigma\in[0,1]\)，Newton 系统为
+\[
+\begin{bmatrix}
+  G&0&-A_{\mathcal{E}}^\top&-A_{\mathcal{I}}^\top\\
+  A_{\mathcal{E}}&0&0&0\\
+  A_{\mathcal{I}}&-I&0&0\\
+  0&D_\lambda&0&D_y
+\end{bmatrix}
+\begin{bmatrix}
+  \Delta x\\ \Delta y\\ \Delta s\\ \Delta\lambda
+\end{bmatrix}
+=
+\begin{bmatrix}
+  -r^d\\ -r^p\\ -r^y\\ -D_\lambda D_y\mathbf{1}+\sigma\mu\mathbf{1}
+\end{bmatrix},
+\]
+其中
+\[
+\begin{aligned}
+  r^d&=Gx+c-A_{\mathcal{E}}^\top s-A_{\mathcal{I}}^\top\lambda,\\
+  r^p&=A_{\mathcal{E}}x-b_{\mathcal{E}},\\
+  r^y&=A_{\mathcal{I}}x-b_{\mathcal{I}}-y.
+\end{aligned}
+\]
+PPT 中若出现 \(\Lambda Y\mathbf{1}\)，应理解为
+\[
+  D_\lambda D_y\mathbf{1}=(\lambda_1y_1,\ldots,\lambda_{m_2}y_{m_2})^\top.
+\]
+
+\begin{AlgorithmBox}{QP 内点法初始迭代}{}
+给定一个初始四元组 \((x,y,s,\lambda)\)，先解 affine-scaling 线性系统
+\[
+\begin{bmatrix}
+  G&0&-A_{\mathcal{E}}^\top&-A_{\mathcal{I}}^\top\\
+  A_{\mathcal{E}}&0&0&0\\
+  A_{\mathcal{I}}&-I&0&0\\
+  0&D_\lambda&0&D_y
+\end{bmatrix}
+\begin{bmatrix}
+  \Delta x^{\rm aff}\\
+  \Delta y^{\rm aff}\\
+  \Delta s^{\rm aff}\\
+  \Delta\lambda^{\rm aff}
+\end{bmatrix}
+=
+\begin{bmatrix}
+  -r^d\\ -r^p\\ -r^y\\ -D_\lambda D_y\mathbf{1}
+\end{bmatrix}.
+\]
+然后按 PPT 的初始化思想取
+\[
+  x_0=x,\qquad
+  y_0=\max\{1,\ |y+\Delta y^{\rm aff}|\},\qquad
+  s_0=s,\qquad
+  \lambda_0=\max\{1,\ |\lambda+\Delta\lambda^{\rm aff}|\},
+\]
+其中 \(\max\) 和绝对值按分量理解。这样保证 \(y_0,\lambda_0\) 严格为正，便于后续
+predictor--corrector 步保持互补变量在正正交象限内。
+\end{AlgorithmBox}
+
+\begin{AlgorithmBox}{Predictor--corrector algorithm Part I}{}
+输入由 QP 内点法初始迭代得到的 \((x_0,y_0,s_0,\lambda_0)\)，以及
+\(\eta_k\in[0.9,1)\)、\(\eta_k\to1\)。在第 \(k\) 步：
+\begin{enumerate}
+  \item 取 \(\sigma=0\)，求 affine-scaling 方向
+  \[
+  \begin{bmatrix}
+    G&0&-A_{\mathcal{E}}^\top&-A_{\mathcal{I}}^\top\\
+    A_{\mathcal{E}}&0&0&0\\
+    A_{\mathcal{I}}&-I&0&0\\
+    0&D_{\lambda_k}&0&D_{y_k}
+  \end{bmatrix}
+  \begin{bmatrix}
+    \Delta x_k^{\rm aff}\\
+    \Delta y_k^{\rm aff}\\
+    \Delta s_k^{\rm aff}\\
+    \Delta\lambda_k^{\rm aff}
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    -r_k^d\\ -r_k^p\\ -r_k^y\\ -D_{\lambda_k}D_{y_k}\mathbf{1}
+  \end{bmatrix}.
+  \]
+  \item 计算最大保持非负的 affine 步长 \(\alpha_{\rm aff}\)，并令
+  \[
+    \mu_{\rm aff}
+    =
+    \frac{(y_k+\alpha_{\rm aff}\Delta y_k^{\rm aff})^\top
+    (\lambda_k+\alpha_{\rm aff}\Delta\lambda_k^{\rm aff})}{m_2},
+    \qquad
+    \sigma_k=\left(\frac{\mu_{\rm aff}}{\mu_k}\right)^3.
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{AlgorithmBox}{Predictor--corrector algorithm Part II}{}
+承接预测--校正第一阶段中的 affine 方向和中心化参数 \(\sigma_k\)：
+\begin{enumerate}
+  \item 求 corrector 方向：
+  \[
+  \begin{bmatrix}
+    G&0&-A_{\mathcal{E}}^\top&-A_{\mathcal{I}}^\top\\
+    A_{\mathcal{E}}&0&0&0\\
+    A_{\mathcal{I}}&-I&0&0\\
+    0&D_{\lambda_k}&0&D_{y_k}
+  \end{bmatrix}
+  \begin{bmatrix}
+    \Delta x_k\\
+    \Delta y_k\\
+    \Delta s_k\\
+    \Delta\lambda_k
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    -r_k^d\\
+    -r_k^p\\
+    -r_k^y\\
+    -D_{\lambda_k}D_{y_k}\mathbf{1}
+    -\Delta D_{\lambda_k}^{\rm aff}\Delta D_{y_k}^{\rm aff}\mathbf{1}
+    +\sigma_k\mu_k\mathbf{1}
+  \end{bmatrix}.
+  \]
+  其中
+  \[
+    \Delta D_{\lambda_k}^{\rm aff}=\diag(\Delta\lambda_k^{\rm aff}),
+    \qquad
+    \Delta D_{y_k}^{\rm aff}=\diag(\Delta y_k^{\rm aff}).
+  \]
+  \item 取 fraction-to-the-boundary 步长
+  \[
+  \begin{aligned}
+    \alpha_k^{\rm pri}
+    &=
+    \max\{\alpha\in(0,1]:
+    y_k+\alpha\Delta y_k\ge(1-\eta_k)y_k\},\\
+    \alpha_k^{\rm dual}
+    &=
+    \max\{\alpha\in(0,1]:
+    \lambda_k+\alpha\Delta\lambda_k\ge(1-\eta_k)\lambda_k\},
+  \end{aligned}
+  \]
+  令 \(\alpha_k=\min(\alpha_k^{\rm pri},\alpha_k^{\rm dual})\)，并更新
+  \[
+    (x_{k+1},y_{k+1},s_{k+1},\lambda_{k+1})
+    =
+    (x_k,y_k,s_k,\lambda_k)
+    +
+    \alpha_k(\Delta x_k,\Delta y_k,\Delta s_k,\Delta\lambda_k).
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{内点法线性系统的消元}{}
+Newton 系统的主计算量仍在求解鞍点型线性系统。由第三行可得
+\[
+  \Delta y=A_{\mathcal{I}}\Delta x+r^y,
+\]
+再代入第四行恢复 \(\Delta\lambda\)，可把系统化成关于
+\((\Delta x,\Delta s)\) 的较小 KKT 系统，其 Hessian 块含有
+\[
+  G+A_{\mathcal{I}}^\top D_y^{-1}D_\lambda A_{\mathcal{I}}.
+\]
+这与上一讲 LP 内点法的消元结构完全平行，只是这里多了目标 Hessian \(G\)。
+\end{Remark}
+
+\begin{Remark}{本讲复习重点}{}
+复习二次规划时应抓住四个层次：
+\begin{itemize}
+  \item QP 模型和凸性分类：\(G\succeq0\) 给出凸 QP，\(G\succ0\) 给出严格凸目标；
+  \item 等式约束 QP：KKT 线性系统、Schur complement 解法和 null-space 解法；
+  \item 主动集法：当前工作集、QP 子问题、blocking constraint 和负乘子删除；
+  \item QP 内点法：原始--对偶 KKT 方程、互补条件线性化和 predictor--corrector 修正项。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+QP 是约束优化算法中的核心子问题：目标曲率由矩阵 \(G\) 描述，可行域仍由线性约束描述。
+等式约束 QP 给出鞍点型 KKT 系统，主动集法把不等式逐步转化为等式工作集，内点法则沿正松弛和正乘子
+路径逼近互补性。后续 SQP 和非线性内点法都反复使用这些结构。
+\end{Remark}

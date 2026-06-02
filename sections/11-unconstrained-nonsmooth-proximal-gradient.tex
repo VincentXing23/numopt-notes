@@ -1,0 +1,818 @@
+\section[Lecture 11: 非光滑无约束优化 III]{Lecture 11: 非光滑无约束优化 III：近端梯度方法}
+
+\begin{Remark}{来源与参考文献}{}
+本讲以 PPT \texttt{2026\_04\_3\_Slides\_Grad\_NumOpt} 为主线，讨论复合目标函数的
+近端映射（proximal mapping）与近端梯度方法（proximal gradient method）。
+近端映射、演算规则与最优性刻画主要参考 Beck Chapter 6
+\cite{beck_2017}；近端梯度法的下降性、收敛率与 FISTA 分析主要参考 Beck
+Chapter 10 \cite{beck_2017} 以及 Beck--Teboulle \cite{beck_teboulle_2009}。
+PPT 中省略或误写的 proper 假设、正部符号、凸投影条件、步长和收敛率公式均在本讲中按教材修正。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_04\_3} 的主要内容：复合优化模型、近端映射定义、
+软阈值、投影、可分函数和范数组合的 prox 演算、近端映射最优性条件、第一/第二近端定理、
+近端梯度方向、梯度映射、近端梯度下降性、回溯线搜索、聚点驻性、凸函数值速率、FISTA、
+proximal Newton 和 proximal quasi-Newton 扩展。PPT 中若干 proper、凸性、正部符号和速率公式
+细节已按 Beck 教材修正。
+\end{Remark}
+
+\subsection{复合模型与近端动机}
+
+考虑复合优化模型
+\[
+  \min_{x\in\R^n} F(x),
+  \qquad
+  F(x)=f(x)+g(x),
+\]
+其中 \(f:\R^n\to\R\) 可微且梯度满足 Lipschitz 条件（\(L_f>0\)）
+\[
+  \norm{\grad f(x)-\grad f(y)}
+  \le L_f\norm{x-y},
+  \qquad x,y\in\R^n,
+\]
+而 \(g:\R^n\to(-\infty,+\infty]\) 是 proper、下半连续且凸的函数。允许 \(g\)
+取值 \(+\infty\)，因此该模型同时包含正则化项和凸约束的指示函数。
+
+在当前点 \(x\) 处，用 \(f\) 的一阶模型和二次稳定项近似 \(F\)：
+\[
+\begin{aligned}
+  F(x+p)
+  &\approx
+  f(x)+\grad f(x)^\top p+\frac{1}{2\mu}\norm{p}^2+g(x+p),
+  \qquad \mu>0.
+\end{aligned}
+\]
+去掉与 \(p\) 无关的常数，并令 \(x_+=x+p\)，得到
+\[
+\begin{aligned}
+  p_\mu(x)
+  &=
+  \argmin_{p\in\R^n}
+  \left\{
+    \grad f(x)^\top p+\frac{1}{2\mu}\norm{p}^2+g(x+p)
+  \right\},\\
+  x_+
+  &=
+  \argmin_{u\in\R^n}
+  \left\{
+    \mu g(u)+\frac12\norm{u-\bigl(x-\mu\grad f(x)\bigr)}^2
+  \right\}.
+\end{aligned}
+\]
+当 \(g\equiv0\) 时，\(p_\mu(x)=-\mu\grad f(x)\)，即普通梯度步；一般情形下，
+第二个极小化问题正是近端映射。
+
+\begin{Definition}{近端映射}{}
+给定函数 \(g:\R^n\to(-\infty,+\infty]\)，其近端映射定义为
+\[
+  \operatorname{prox}_{g}(x)
+  =
+  \argmin_{u\in\R^n}
+  \left\{
+    g(u)+\frac12\norm{u-x}^2
+  \right\},
+  \qquad x\in\R^n.
+\]
+若 \(g\) 为 proper、闭且凸，则该极小点存在且唯一，此时
+\(\operatorname{prox}_{g}\) 可以视为从 \(\R^n\) 到 \(\R^n\) 的单值映射。
+\end{Definition}
+
+\begin{Remark}{步长与缩放}{}
+复合模型的一步更新可以写成
+\[
+  T_\mu(x)
+  =
+  \operatorname{prox}_{\mu g}\bigl(x-\mu\grad f(x)\bigr),
+  \qquad
+  p_\mu(x)=T_\mu(x)-x.
+\]
+因此步长 \(\mu\) 缩放的是 \(g\)，而不是省略在近端符号之外。PPT 的定义页中将
+``the proximal mapping of \(f\)'' 写在了 \(\operatorname{prox}_g\) 的公式之前；
+本讲统一按公式对应的函数 \(g\) 表述。
+\end{Remark}
+
+\subsection{常用近端映射}
+
+以下例子均可从定义直接求出。记
+\[
+  [t]_+=\max\{t,0\},
+  \qquad
+  \operatorname{sgn}(0)=0.
+\]
+
+\begin{Example}{光滑简单函数的近端映射}{}
+对 \(x\in\R^n\)，有
+\[
+\begin{array}{rcl}
+  g(u)=c
+  &\Longrightarrow&
+  \operatorname{prox}_{g}(x)=x,\\[2mm]
+  g(u)=a^\top u+b
+  &\Longrightarrow&
+  \operatorname{prox}_{g}(x)=x-a,\\[2mm]
+  g(u)=\dfrac12u^\top A u+b^\top u+c,\quad A=A^\top\succeq0
+  &\Longrightarrow&
+  \operatorname{prox}_{g}(x)=(A+I)^{-1}(x-b).
+\end{array}
+\]
+最后一个公式由一阶条件
+\[
+  Au+b+u-x=0
+\]
+立即得到；由于 \(A+I\succ0\)，解唯一。
+\end{Example}
+
+\begin{Example}{一维阈值与区间投影}{}
+设 \(\lambda>0\)、\(\eta\ge0\)。则
+\[
+\begin{aligned}
+  g(u)&=
+  \begin{cases}
+    \mu u, & u\ge0,\\
+    +\infty, & u<0
+  \end{cases}
+  &&\Longrightarrow&
+  \operatorname{prox}_{g}(x)&=[x-\mu]_+,\\
+  g(u)&=\lambda|u|
+  &&\Longrightarrow&
+  \operatorname{prox}_{g}(x)&=[|x|-\lambda]_+\operatorname{sgn}(x),\\
+  g(u)&=\delta_{[0,\eta]}(u)
+  &&\Longrightarrow&
+  \operatorname{prox}_{g}(x)&=\min\{\max\{x,0\},\eta\}.
+\end{aligned}
+\]
+第二个公式称为软阈值（soft thresholding）。PPT 的相应公式缺少
+\([\,\cdot\,]_+\)，若省略正部运算，则在 \(|x|<\lambda\) 时不再给出正确的极小点。
+\end{Example}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[xscale=0.9,yscale=0.9]
+  \draw[->] (-3.2,0) -- (3.2,0) node[right] {\(x\)};
+  \draw[->] (0,-2.2) -- (0,2.2) node[above] {\(\operatorname{prox}_{\lambda|\cdot|}(x)\)};
+  \draw[dashed, gray] (-1,0) -- (-1,-0.08) node[below] {\(-\lambda\)};
+  \draw[dashed, gray] (1,0) -- (1,-0.08) node[below] {\(\lambda\)};
+  \draw[very thick, blue!70!black] (-3,-2) -- (-1,0);
+  \draw[very thick, blue!70!black] (-1,0) -- (1,0);
+  \draw[very thick, blue!70!black] (1,0) -- (3,2);
+  \node[above left] at (-2.5,-1.5) {\(x+\lambda\)};
+  \node[below right] at (2.2,1.25) {\(x-\lambda\)};
+  \node[above] at (0,0) {阈值区间};
+\end{tikzpicture}
+\caption{软阈值曲线：\(|x|\le\lambda\) 时近端点为零，超过阈值后按斜率 \(1\) 收缩。示意图根据 Beck Chapter 6 的近端映射例子绘制 \cite{beck_2017}。}
+\label{fig:soft-thresholding}
+\end{figure}
+
+\begin{Example}{向量范数与投影}{}
+对 \(\lambda>0\)，有
+\[
+  g(x)=\lambda\norm{x}_1
+  \quad\Longrightarrow\quad
+  \bigl(\operatorname{prox}_{g}(x)\bigr)_i
+  =
+  [|x_i|-\lambda]_+\operatorname{sgn}(x_i).
+\]
+对欧氏范数，
+\[
+  g(x)=\lambda\norm{x}
+  \quad\Longrightarrow\quad
+  \operatorname{prox}_{g}(x)
+  =
+  \left(1-\frac{\lambda}{\max\{\norm{x},\lambda\}}\right)x.
+\]
+若 \(C\subseteq\R^n\) 是非空闭凸集合，且
+\[
+  \delta_C(x)=
+  \begin{cases}
+    0, & x\in C,\\
+    +\infty, & x\notin C,
+  \end{cases}
+\]
+则
+\[
+  \operatorname{prox}_{\delta_C}(x)=P_C(x).
+\]
+闭性保证投影达到，凸性保证投影唯一；若只假设 \(C\) 非空闭，投影可能多值。
+\end{Example}
+
+\subsection{近端映射的基本定理与演算}
+
+\begin{Theorem}{第一近端定理}{}
+设 \(g:\R^n\to(-\infty,+\infty]\) 是 proper、下半连续且凸的函数。则对任意
+\(x\in\R^n\)，集合 \(\operatorname{prox}_{g}(x)\) 恰含一个元素。
+\end{Theorem}
+
+\begin{proof}
+固定 \(x\)，令
+\[
+  \phi_x(u)=g(u)+\frac12\norm{u-x}^2.
+\]
+函数 \(\phi_x\) proper 且下半连续；二次项使其强制（coercive），故由
+Weierstrass 定理至少存在一个极小点。又由于二次项是 \(1\)-强凸函数而 \(g\)
+凸，\(\phi_x\) 是 \(1\)-强凸函数，因此极小点唯一。
+\end{proof}
+
+\begin{Remark}{proper 假设不可遗漏}{}
+仅声明 \(g\) 下半连续且凸并不足以得到一个有意义的近端点，例如恒取
+\(+\infty\) 的函数满足凸性和下半连续性，却没有可供极小化的有限函数值。
+因此本讲在第一近端定理及后续单值公式中均显式保留 proper 假设。
+\end{Remark}
+
+\begin{Theorem}{可分函数}{}
+设 \(g_i:\R^{n_i}\to(-\infty,+\infty]\) 均为 proper、闭凸函数，并令
+\[
+  g(x_1,\ldots,x_m)=\sum_{i=1}^m g_i(x_i).
+\]
+则
+\[
+  \operatorname{prox}_{g}(x_1,\ldots,x_m)
+  =
+  \bigl(
+    \operatorname{prox}_{g_1}(x_1),\ldots,
+    \operatorname{prox}_{g_m}(x_m)
+  \bigr).
+\]
+\end{Theorem}
+
+\begin{proof}
+近端子问题的目标函数分离为
+\[
+  \sum_{i=1}^m
+  \left(
+    g_i(u_i)+\frac12\norm{u_i-x_i}^2
+  \right),
+\]
+每个分量可独立最小化。特别地，\(\ell_1\) 范数近端映射就是逐坐标软阈值。
+\end{proof}
+
+\begin{Theorem}{缩放与平移}{}
+设 \(g:\R^n\to(-\infty,+\infty]\) 为 proper、闭凸函数，
+\(\lambda\ne0\)、\(a\in\R^n\)，并定义 \(h(x)=g(\lambda x+a)\)。则
+\[
+  \operatorname{prox}_{h}(x)
+  =
+  \frac{1}{\lambda}
+  \left[
+    \operatorname{prox}_{\lambda^2 g}(\lambda x+a)-a
+  \right].
+\]
+\end{Theorem}
+
+\begin{proof}
+在定义 \(\operatorname{prox}_h(x)\) 的极小化问题中令 \(z=\lambda u+a\)，则
+\[
+  g(\lambda u+a)+\frac12\norm{u-x}^2
+  =
+  \frac{1}{\lambda^2}
+  \left[
+    \lambda^2g(z)+\frac12\norm{z-(\lambda x+a)}^2
+  \right].
+\]
+正比例缩放不改变极小点，回代 \(u=(z-a)/\lambda\) 即得结论。
+\end{proof}
+
+\begin{Theorem}{二次扰动}{}
+设 \(g:\R^n\to(-\infty,+\infty]\) 为 proper、闭凸函数，且
+\[
+  h(x)=g(x)+\frac{c}{2}\norm{x}^2+a^\top x+\gamma,
+  \qquad c>0.
+\]
+则
+\[
+  \operatorname{prox}_{h}(x)
+  =
+  \operatorname{prox}_{g/(1+c)}
+  \left(\frac{x-a}{1+c}\right).
+\]
+\end{Theorem}
+
+\begin{proof}
+将定义中的二次项配方可得
+\[
+\begin{aligned}
+  h(u)+\frac12\norm{u-x}^2
+  &=
+  g(u)+\frac{1+c}{2}
+  \norm{u-\frac{x-a}{1+c}}^2+\text{常数}.
+\end{aligned}
+\]
+除以正数 \(1+c\) 后即为右端的近端子问题。
+\end{proof}
+
+\begin{Theorem}{径向函数的近端点集合}{}
+设 \(\varphi:\R\to(-\infty,+\infty]\) 为 proper、闭凸函数，且
+\(\operatorname{dom}(\varphi)\subseteq[0,+\infty)\)。定义
+\[
+  q(x)=\varphi(\norm{x}),\qquad x\in\R^n.
+\]
+则近端子问题的解集为
+\[
+  \operatorname{prox}_{q}(x)
+  =
+  \begin{cases}
+    \displaystyle
+    \operatorname{prox}_{\varphi}(\norm{x})\,\frac{x}{\norm{x}},
+      & x\ne0,\\[3mm]
+    \displaystyle
+    \left\{u\in\R^n:
+      \norm{u}=\operatorname{prox}_{\varphi}(0)\right\},
+      & x=0.
+  \end{cases}
+\]
+当 \(q\) 本身为凸函数时，第一近端定理保证上述集合退化为单点。若 \(q\) 非凸，
+\(\operatorname{prox}_q\) 可能是多值的，上式应理解为近端子问题的全部极小点集合。
+\end{Theorem}
+
+\begin{proof}[证明思路]
+固定半径 \(r=\norm{u}\) 时，Cauchy--Schwarz 不等式表明
+\(\norm{u-x}^2\) 在 \(u=r x/\norm{x}\) 处最小。因此当 \(x\ne0\) 时，原问题化为
+\[
+  \min_{r\ge0}\left\{\varphi(r)+\frac12(r-\norm{x})^2\right\},
+\]
+其解为 \(\operatorname{prox}_{\varphi}(\norm{x})\)。当 \(x=0\) 时，目标只依赖
+\(\norm{u}\)，所以所有具有最优半径的向量都是解。取
+\(\varphi(t)=\lambda t+\delta_{[0,+\infty)}(t)\) 即得到欧氏范数的收缩公式。
+\end{proof}
+
+\begin{Remark}{范数组合公式的使用边界}{}
+径向 prox 公式是一个一维化简公式，不应误读为“任意凸 \(\varphi\) 与范数组合后仍凸”。
+若要用第一近端定理的单值性，仍需确认 \(q(x)=\varphi(\norm{x})\) 是凸函数；常见充分条件是
+\(\varphi\) 在非负半轴上凸且单调非降，并且其有效域与该单调性相容。考试中常见的
+\(\lambda\norm{x}\)、\(\lambda\norm{x}_1\) 和闭凸集指示函数投影都属于可直接使用的凸情形。
+\end{Remark}
+
+\begin{Theorem}{与特殊仿射映射复合}{}
+设 \(g:\R^m\to(-\infty,+\infty]\) 为 proper、闭凸函数，令
+\[
+  h(x)=g(Ax+b),
+  \qquad
+  A\in\R^{m\times n},
+  \quad b\in\R^m,
+  \quad AA^\top=\alpha I_m,
+  \quad \alpha>0.
+\]
+则
+\[
+  \operatorname{prox}_{h}(x)
+  =
+  x+\frac1\alpha A^\top
+  \left[
+    \operatorname{prox}_{\alpha g}(Ax+b)-Ax-b
+  \right].
+\]
+\end{Theorem}
+
+\begin{Remark}{一般仿射复合没有同样的闭式法则}{}
+条件 \(AA^\top=\alpha I_m\) 使约束 \(z=Au+b\) 引入后的二次距离项可以显式消去。
+对一般矩阵 \(A\)，\(\operatorname{prox}_{g\circ(A\cdot+b)}\) 通常仍需通过一个子问题求解，
+不能直接套用特殊仿射复合公式。
+\end{Remark}
+
+\begin{Theorem}{第二近端定理}{}
+设 \(g:\R^n\to(-\infty,+\infty]\) 为 proper、闭凸函数。对任意
+\(x,u\in\R^n\)，下列命题等价：
+\[
+\begin{array}{ll}
+  \textnormal{(i)} & u=\operatorname{prox}_{g}(x),\\
+  \textnormal{(ii)} & x-u\in\partial g(u),\\
+  \textnormal{(iii)} &
+  (x-u)^\top(y-u)\le g(y)-g(u),\quad \forall y\in\R^n.
+\end{array}
+\]
+\end{Theorem}
+
+\begin{proof}
+条件 (i) 等价于凸函数
+\[
+  y\longmapsto g(y)+\frac12\norm{y-x}^2
+\]
+在 \(u\) 处满足一阶最优性条件
+\[
+  0\in\partial g(u)+u-x,
+\]
+这正是 (ii)。而 (ii) 按凸次梯度定义等价于
+\[
+  g(y)\ge g(u)+(x-u)^\top(y-u),\qquad \forall y,
+\]
+即 (iii)。
+\end{proof}
+
+\subsection{近端梯度映射与驻点}
+
+对 \(\mu>0\)，定义
+\[
+  T_\mu(x)
+  =
+  \operatorname{prox}_{\mu g}\bigl(x-\mu\grad f(x)\bigr),
+  \qquad
+  p_\mu(x)=T_\mu(x)-x,
+\]
+以及梯度映射（gradient mapping）
+\[
+  G_\mu(x)=\frac1\mu\bigl(x-T_\mu(x)\bigr)
+  =-\frac1\mu p_\mu(x).
+\]
+若 \(g\equiv0\)，则 \(G_\mu(x)=\grad f(x)\)，因此该映射是光滑梯度在复合问题中的自然推广。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \fill (0,0) circle (1.4pt) node[below left] {\(x\)};
+  \draw[->, thick, blue!70!black] (0,0) -- (1.65,0.75)
+    node[above] {\(-\mu\grad f(x)\)};
+  \fill (1.65,0.75) circle (1.2pt) node[above right] {\(x-\mu\grad f(x)\)};
+  \draw[rounded corners, thick, gray!65] (1.05,-0.35) rectangle (3.35,1.35);
+  \node[gray!70!black] at (2.95,1.08) {\(\operatorname{prox}_{\mu g}\)};
+  \fill[red!70!black] (2.35,0.22) circle (1.4pt) node[below right] {\(T_\mu(x)\)};
+  \draw[->, very thick, red!70!black] (0,0) -- (2.35,0.22)
+    node[midway,below] {\(p_\mu(x)\)};
+  \draw[->, dashed, purple!70!black] (2.35,0.22) -- (0.8,0.07)
+    node[midway,above] {\(G_\mu(x)\)};
+\end{tikzpicture}
+\caption{近端梯度一步更新的几何：先做光滑项的显式梯度步，再对 \(\mu g\) 做近端修正。\(p_\mu(x)=T_\mu(x)-x\) 是实际步，\(G_\mu(x)=(x-T_\mu(x))/\mu\) 是复合问题中的驻性度量。示意图根据 Beck Chapter 10 绘制 \cite{beck_2017}。}
+\label{fig:prox-gradient-mapping-step}
+\end{figure}
+
+\begin{Proposition}{固定点与驻点等价}{}
+在上述假设下，对任意 \(\mu>0\)，以下条件等价：
+\[
+  p_\mu(x)=0,
+  \qquad
+  G_\mu(x)=0,
+  \qquad
+  0\in\grad f(x)+\partial g(x).
+\]
+若 \(f\) 也为凸函数，则这些条件进一步等价于 \(x\) 是 \(F\) 的全局极小点。
+\end{Proposition}
+
+\begin{proof}
+由第二近端定理，
+\[
+\begin{aligned}
+  T_\mu(x)=x
+  &\Longleftrightarrow
+  x-\mu\grad f(x)-x\in\mu\partial g(x)\\
+  &\Longleftrightarrow
+  0\in\grad f(x)+\partial g(x).
+\end{aligned}
+\]
+若 \(f\) 凸，则 \(F=f+g\) 凸，零次梯度条件同时为全局最优的充分必要条件。
+\end{proof}
+
+\begin{Theorem}{近端梯度方向的充分下降}{}
+设 \(g\) 为 proper、闭凸函数，\(f\) 的梯度为 \(L_f\)-Lipschitz 连续，
+\(\mu>0\)，并记 \(p=p_\mu(x)\)。则存在 \(\bar\alpha>0\)，使任意
+\(\alpha\in[0,\bar\alpha]\) 满足
+\[
+  F(x+\alpha p)-F(x)
+  \le
+  -\frac{\alpha}{2\mu}\norm{p}^2.
+\]
+特别地，若 \(\mu L_f\le1\)，则可以取 \(\bar\alpha\ge1\)，即全步
+\(\alpha=1\) 满足该下降条件。
+\end{Theorem}
+
+\begin{Lemma}{近端方向模型估计}{}
+定义
+\[
+  \ell(p)
+  =
+  \grad f(x)^\top p+\frac{1}{2\mu}\norm{p}^2+g(x+p).
+\]
+若 \(p^\ast=p_\mu(x)\)，则 \(p^\ast=\argmin_p\ell(p)\)，且对
+\(\alpha\in[0,1]\)，
+\[
+  \ell(\alpha p^\ast)-\ell(0)
+  \le
+  \frac{\alpha^2-2\alpha}{2\mu}\norm{p^\ast}^2.
+\]
+\end{Lemma}
+
+\begin{proof}
+由 \(p^\ast\) 的最优性，
+\[
+  -\grad f(x)-\frac1\mu p^\ast\in\partial g(x+p^\ast).
+\]
+将次梯度不等式应用于 \(x\) 与 \(x+p^\ast\)，得到
+\[
+  \grad f(x)^\top p^\ast+g(x+p^\ast)-g(x)
+  \le -\frac1\mu\norm{p^\ast}^2.
+\]
+又由 \(g\) 的凸性，
+\[
+  g(x+\alpha p^\ast)
+  \le(1-\alpha)g(x)+\alpha g(x+p^\ast).
+\]
+把两式代入 \(\ell(\alpha p^\ast)-\ell(0)\) 即得结论。
+\end{proof}
+
+\begin{proof}[充分下降结论的证明]
+梯度 Lipschitz 条件给出下降引理
+\[
+  f(x+\alpha p)-f(x)
+  \le
+  \alpha\grad f(x)^\top p+\frac{L_f\alpha^2}{2}\norm{p}^2.
+\]
+结合近端方向模型估计，并从模型中扣除二次项，可得
+\[
+  F(x+\alpha p)-F(x)
+  \le
+  \left(-\frac{\alpha}{\mu}+\frac{L_f\alpha^2}{2}\right)\norm{p}^2.
+\]
+当 \(\alpha\mu L_f\le1\) 时，右端不超过
+\(-\alpha\norm{p}^2/(2\mu)\)。故可取
+\(\bar\alpha=\min\{1,1/(\mu L_f)\}\)；若 \(\mu L_f\le1\)，全步可接受。
+\end{proof}
+
+\subsection{近端梯度算法与全局收敛}
+
+\begin{AlgorithmBox}{固定近端参数并对方向线搜索}{}
+给定 \(x_0\in\R^n\)、\(\mu>0\)、回溯因子 \(\tau\in(0,1)\) 和停止阈值
+\(\varepsilon>0\)。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 计算
+  \[
+    p_k=p_\mu(x_k)
+    =
+    \argmin_p
+    \left\{
+      \frac12\norm{p+\mu\grad f(x_k)}^2+\mu g(x_k+p)
+    \right\}.
+  \]
+  若 \(\norm{p_k}\le\varepsilon\)，停止。
+  \item 令 \(\alpha_k=1\)。当
+  \[
+    F(x_k+\alpha_kp_k)-F(x_k)
+    >
+    -\frac{\alpha_k}{2\mu}\norm{p_k}^2
+  \]
+  时，更新 \(\alpha_k\leftarrow\tau\alpha_k\)。
+  \item 令 \(x_{k+1}=x_k+\alpha_kp_k\)。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{AlgorithmBox}{回溯近端参数并采用全步}{}
+给定 \(x_0\in\R^n\)、初始参数 \(\mu_0>0\)、回溯因子
+\(\tau\in(0,1)\) 和停止阈值 \(\varepsilon>0\)。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 置 \(\mu=\mu_0\)，并计算 \(p=p_\mu(x_k)\)。
+  \item 当
+  \[
+    F(x_k+p)-F(x_k)>-\frac{L_f}{2}\norm{p}^2
+  \]
+  时，更新 \(\mu\leftarrow\tau\mu\) 并重新计算 \(p=p_\mu(x_k)\)。
+  \item 若 \(\norm{p}\le\varepsilon\)，停止；否则置
+  \(x_{k+1}=x_k+p\)。
+\end{enumerate}
+当 \(\mu\le1/L_f\) 时，近端梯度方向的充分下降保证验收条件成立，因此内层回溯有限终止。
+若实际实现中 \(L_f\) 未知，可改用光滑项的一步二次上界检验来选择 \(\mu\)。
+\end{AlgorithmBox}
+
+\begin{Theorem}{近端梯度法的聚点驻性}{}
+设 \(L_f>0\)，\(g\) 为 proper、闭凸函数，\(f\) 的梯度为
+\(L_f\)-Lipschitz 连续，且 \(F\) 有下界。由上述两种近端梯度格式
+生成的无限序列 \(\{x_k\}\) 满足：其任一聚点 \(\bar x\) 都是驻点，即
+\[
+  0\in\grad f(\bar x)+\partial g(\bar x).
+\]
+\end{Theorem}
+
+\begin{proof}[证明思路]
+对固定近端参数并进行方向线搜索的格式，充分下降结论保证回溯有限终止，且被接受的
+\(\alpha_k\) 具有与 \(k\) 无关的正常数下界。因此存在 \(c>0\)，使
+\[
+  F(x_k)-F(x_{k+1})\ge c\norm{p_\mu(x_k)}^2.
+\]
+对回溯近端参数并采用全步的格式，一旦 \(\mu\le1/L_f\) 验收条件必成立，所以每轮接受的
+\(\mu_k\) 也落在一个远离零的紧区间内，并有
+\[
+  F(x_k)-F(x_{k+1})\ge\frac{L_f}{2}\norm{p_{\mu_k}(x_k)}^2.
+\]
+两种情形下，将下降不等式求和并使用 \(F\) 有下界，可得相应方向范数趋于零。
+若 \(x_{k_j}\to\bar x\)，在回溯近端参数格式下再取子列使
+\(\mu_{k_j}\to\bar\mu>0\)。由近端映射连续性和
+\[
+  p_{\mu_{k_j}}(x_{k_j})\to0
+\]
+得到 \(p_{\bar\mu}(\bar x)=0\)，再由固定点与驻点等价性得到结论。
+\end{proof}
+
+\subsection{凸情形的速率}
+
+以下进一步假设 \(f\) 为凸函数，且最优解集合
+\[
+  X_\ast=\argmin_x F(x)
+\]
+非空。令 \(\mu=1/L_f\)，并采用全步更新
+\[
+  x_{k+1}
+  =
+  \operatorname{prox}_{g/L_f}
+  \left(x_k-\frac1{L_f}\grad f(x_k)\right).
+\]
+
+\begin{Lemma}{基本 prox-grad 不等式}{}
+给定 \(y\in\R^n\)，令
+\[
+\begin{aligned}
+  p^\ast
+  &=
+  \argmin_p
+  \left\{
+    \grad f(y)^\top p+\frac{L_f}{2}\norm{p}^2+g(y+p)
+  \right\},\\
+  y_+&=y+p^\ast.
+\end{aligned}
+\]
+则对任意 \(x\in\R^n\)，
+\[
+\begin{aligned}
+  F(x)-F(y_+)
+  \ge{}&
+  \frac{L_f}{2}\norm{x-y_+}^2
+  -\frac{L_f}{2}\norm{x-y}^2\\
+  &+
+  f(x)-f(y)-\grad f(y)^\top(x-y).
+\end{aligned}
+\]
+\end{Lemma}
+
+\begin{proof}
+函数
+\[
+  \phi(u)
+  =
+  f(y)+\grad f(y)^\top(u-y)+g(u)
+  +\frac{L_f}{2}\norm{u-y}^2
+\]
+是 \(L_f\)-强凸函数，且 \(y_+\) 是其唯一极小点。因此
+\[
+  \phi(x)-\phi(y_+)\ge\frac{L_f}{2}\norm{x-y_+}^2.
+\]
+由下降引理，
+\[
+  f(y_+)
+  \le
+  f(y)+\grad f(y)^\top(y_+-y)
+  +\frac{L_f}{2}\norm{y_+-y}^2,
+\]
+故 \(\phi(y_+)\ge F(y_+)\)。把 \(\phi(x)\) 展开并整理即得所述不等式。
+\end{proof}
+
+\begin{Theorem}{凸近端梯度法的收敛率}{}
+设 \(g\) 为 proper、闭凸函数，\(f\) 为凸且梯度
+\(L_f\)-Lipschitz 连续的函数，且 \(X_\ast\ne\emptyset\)。若
+\(\mu=1/L_f\)，则对任意 \(x_\ast\in X_\ast\) 和 \(k\ge1\)，
+\[
+  F(x_k)-F_\ast
+  \le
+  \frac{L_f}{2k}\norm{x_0-x_\ast}^2.
+\]
+若进一步 \(f\) 为 \(\sigma\)-强凸函数，\(\sigma>0\)，则最优解唯一，且
+\[
+  \norm{x_k-x_\ast}^2
+  \le
+  \left(1-\frac{\sigma}{L_f}\right)^k
+  \norm{x_0-x_\ast}^2.
+\]
+\end{Theorem}
+
+\begin{proof}
+在基本 prox-grad 不等式中取 \(y=x_k\)、\(y_+=x_{k+1}\)、\(x=x_\ast\)。由于 \(f\)
+凸，最后一行的 Bregman 型余项非负，故
+\[
+  F(x_{k+1})-F_\ast
+  \le
+  \frac{L_f}{2}
+  \left(
+    \norm{x_k-x_\ast}^2-\norm{x_{k+1}-x_\ast}^2
+  \right).
+\]
+同一不等式取 \(x=y=x_k\) 表明函数值序列单调不增。将上式对
+\(k=0,\ldots,N-1\) 求和，再用单调性，可得
+\[
+  N\bigl(F(x_N)-F_\ast\bigr)
+  \le
+  \frac{L_f}{2}\norm{x_0-x_\ast}^2,
+\]
+即第一项结论。若 \(f\) 为 \(\sigma\)-强凸，则基本 prox-grad 不等式中的余项满足
+\[
+  f(x_\ast)-f(x_k)-\grad f(x_k)^\top(x_\ast-x_k)
+  \ge\frac{\sigma}{2}\norm{x_k-x_\ast}^2.
+\]
+再使用 \(F(x_\ast)\le F(x_{k+1})\) 整理得到
+\[
+  \norm{x_{k+1}-x_\ast}^2
+  \le
+  \left(1-\frac{\sigma}{L_f}\right)\norm{x_k-x_\ast}^2,
+\]
+递推即得线性收敛结论。
+\end{proof}
+
+\begin{Remark}{PPT 收敛率公式的校正}{}
+本定理对应 PPT 的收敛率页。正确的固定步长是
+\(\mu=1/L_f\)，而不是 \(\mu=L_f\)；正确的 \(O(1/k)\) 上界包含初始点到
+最优解的距离平方 \(\norm{x_0-x_\ast}^2\)，而不是函数值差的“范数平方”。
+\end{Remark}
+
+\subsection{加速与二阶扩展}
+
+\begin{AlgorithmBox}{FISTA 加速近端梯度法}{}
+在 \(f,g\) 均凸、\(f\) 的梯度为 \(L_f\)-Lipschitz 连续时，令
+\[
+  x_0=y_0,\qquad t_0=1,\qquad \mu=\frac1{L_f}.
+\]
+对 \(k=0,1,\ldots\) 更新
+\[
+\begin{aligned}
+  x_{k+1}
+  &=
+  \operatorname{prox}_{\mu g}
+  \left(y_k-\mu\grad f(y_k)\right),\\
+  t_{k+1}
+  &=
+  \frac{1+\sqrt{1+4t_k^2}}{2},\\
+  y_{k+1}
+  &=
+  x_{k+1}
+  +
+  \frac{t_k-1}{t_{k+1}}(x_{k+1}-x_k).
+\end{aligned}
+\]
+\end{AlgorithmBox}
+
+\begin{Theorem}{FISTA 的函数值速率}{}
+在上述凸假设下，对任意 \(x_\ast\in X_\ast\) 和 \(k\ge1\)，FISTA 满足
+\[
+  F(x_k)-F_\ast
+  \le
+  \frac{2L_f\norm{x_0-x_\ast}^2}{(k+1)^2}.
+\]
+\end{Theorem}
+
+\begin{proof}[说明]
+该结论由 Beck--Teboulle \cite{beck_teboulle_2009} 给出；其证明以
+基本 prox-grad 不等式为核心，并利用
+\[
+  t_{k+1}^2-t_{k+1}=t_k^2,
+  \qquad
+  t_k\ge\frac{k+2}{2},
+\]
+构造可递减的加权势函数。PPT 仅列出更新式与 \(O(1/k^2)\) 结论，本讲保留其课程范围，
+不展开完整势函数证明。该保证依赖凸性；非凸复合目标不能直接沿用此全局速率结论。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/textbooks/beck-fig-10-1-ista-fista.jpg}
+\caption{ISTA 与 FISTA 在一个 \(\ell_1\) 正则最小二乘例子上的目标差距对比。图中纵轴为对数尺度，展示的是一个数值例子而非定理证明；定理保证的是最坏情形 \(O(1/k)\) 与 \(O(1/k^2)\) 函数值速率。图源：Beck Figure 10.1 \cite{beck_2017}，由本地教材转写稿配图整理。}
+\label{fig:beck-ista-fista-comparison}
+\end{figure}
+
+\begin{Remark}{近端 Newton 与近端拟 Newton}{}
+PPT 最后给出两类二阶扩展。近端 Newton 方法将二次稳定项替换为局部 Hessian 模型：
+\[
+  p_k
+  =
+  \argmin_p
+  \left\{
+    \grad f(x_k)^\top p
+    +\frac12p^\top\hess f(x_k)p
+    +g(x_k+p)
+  \right\}.
+\]
+近端拟 Newton 方法再以正定近似 \(B_k\) 替代 Hessian：
+\[
+  p_k
+  =
+  \argmin_p
+  \left\{
+    \grad f(x_k)^\top p
+    +\frac12p^\top B_kp
+    +g(x_k+p)
+  \right\},
+\]
+其中 \(B_k\) 可由 BFGS 型公式更新。它们可能改善局部速度，但需要额外的正定性、
+正则性和子问题求解精度条件；不能仅由 PPT 中的更新式无条件推出超线性收敛。
+\end{Remark}
+
+\begin{Remark}{本讲复习重点}{}
+复习近端梯度方法时应优先掌握五个层次：
+\begin{itemize}
+  \item 近端映射定义与最优性条件：
+  \(u=\operatorname{prox}_g(x)\Longleftrightarrow x-u\in\partial g(u)\)；
+  \item 常见闭式公式：软阈值、欧氏范数收缩、闭凸集投影和可分函数逐块 prox；
+  \item 复合模型驻点：
+  \(G_\mu(x)=0\Longleftrightarrow0\in\nabla f(x)+\partial g(x)\)；
+  \item 下降与步长：当 \(\mu\le1/L_f\) 时全步近端梯度有充分下降，\(L_f\) 未知时用回溯；
+  \item 凸速率：基本近端梯度为 \(O(1/k)\)，FISTA 为 \(O(1/k^2)\)，二阶近端方法需要额外正定性和子问题精度条件。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+近端映射把简单非光滑结构转化为可计算的隐式一步：\(\ell_1\) 正则对应软阈值，
+凸约束指示函数对应投影。近端梯度法将光滑梯度步与该映射组合，驻点由梯度映射
+消失刻画；在凸复合问题上其函数值速率为 \(O(1/k)\)，FISTA 将速率提升为
+\(O(1/k^2)\)。这些方法保留了非光滑结构，而不需要把 \(g\) 人为光滑化。
+\end{Remark}

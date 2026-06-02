@@ -1,0 +1,945 @@
+\clearpage
+
+\section{Lecture 5: 约束优化的最优性条件}
+
+\begin{Remark}{来源与参考文献}{}
+本讲的定义、引理、定理陈述和主要符号以 PPT \texttt{2026\_03\_1\_Slides\_Grad\_NumOpt} 为准；证明细节主要参考
+Nocedal--Wright Chapter 12 \cite{nocedal_wright_2006}。本讲沿用 PPT 的不等式约束约定
+\[
+  c_i(x)\ge0,\qquad i\in\mathcal{I},
+\]
+因此 Lagrange 函数在乘子项前使用负号：
+\[
+  \mathcal{L}(x,\lambda)
+  =
+  f(x)-\sum_{i\in\mathcal{E}}\lambda_i c_i(x)
+       -\sum_{i\in\mathcal{I}}\lambda_i c_i(x).
+\]
+在这个符号约定下，不等式乘子满足 \(\lambda_i\ge0\)。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_03\_1} 的主要内容：非线性规划模型、非光滑约束和目标的光滑改写、
+等式和不等式乘子的直观来源、Lagrange 函数符号约定、互补松弛、切锥、法锥、几何一阶必要条件、
+有效集、线性化可行锥、退化表示例子、LICQ、隐函数定理、Farkas 引理、KKT 必要条件、
+其他约束规范及其蕴含关系、严格互补性、乘子唯一性、临界锥以及二阶必要和充分条件。
+\end{Remark}
+
+\subsection{非线性规划模型}
+
+\begin{Definition}{光滑非线性规划}{}
+本讲考虑约束光滑优化问题
+\[
+\begin{aligned}
+  \min_{x\in\R^n}\quad & f(x)\\
+  \text{s.t.}\quad
+  & c_i(x)=0,\qquad i\in\mathcal{E},\\
+  & c_i(x)\ge0,\qquad i\in\mathcal{I}.
+\end{aligned}
+\]
+其中 \(f\) 和所有 \(c_i\) 至少连续可微；讨论二阶条件时，通常假设它们二阶连续可微。
+\end{Definition}
+
+光滑约束问题并不只来自原本就光滑的模型。有些非光滑目标或非光滑约束可以通过引入变量或拆分情形，改写成光滑约束问题。
+
+\begin{Example}{非光滑模型的光滑改写}{}
+约束
+\[
+  |x_1|+|x_2|\le1
+\]
+等价于四个线性不等式
+\[
+\begin{aligned}
+  1-x_1-x_2&\ge0, &
+  1-x_1+x_2&\ge0,\\
+  1+x_1-x_2&\ge0, &
+  1+x_1+x_2&\ge0.
+\end{aligned}
+\]
+非光滑目标
+\[
+  \min_x \max\{x^2,x\}
+\]
+可以通过引入上界变量 \(t\) 改写为
+\[
+  \min_{t,x}\; t,
+  \qquad
+  t-x\ge0,\qquad
+  t-x^2\ge0.
+\]
+这类改写的核心思想是：把“最大值”或“绝对值”隐藏到光滑不等式约束中。
+\end{Example}
+
+\subsection{一阶条件的直观来源}
+
+先从简单例子理解乘子和互补条件为什么出现。
+
+\begin{Example}{等式约束与 Lagrange 乘子}{}
+考虑
+\[
+  \min_x\; f(x)=x_1+x_2,
+  \qquad
+  h(x)=2-x_1^2-x_2^2=0.
+\]
+可行集是圆周 \(x_1^2+x_2^2=2\)，全局极小点为
+\[
+  x^\ast=(-1,-1)^\top.
+\]
+在可行点 \(x\) 附近，方向 \(s\) 若要一阶保持可行，需要满足
+\[
+  \grad h(x)^\top s=0.
+\]
+若还要让目标下降，则需要
+\[
+  \grad f(x)^\top s<0.
+\]
+当 \(\grad f(x)\) 与 \(\grad h(x)\) 不平行时，沿着约束切空间投影的负梯度方向
+\[
+  \tilde{s}
+  =
+  -\left(
+    I-\frac{\grad h(x)\grad h(x)^\top}{\norm{\grad h(x)}^2}
+  \right)\grad f(x)
+\]
+满足
+\[
+  \grad h(x)^\top\tilde{s}=0,
+  \qquad
+  \grad f(x)^\top\tilde{s}<0.
+\]
+因此，如果在局部极小点附近不存在一阶可行下降方向，就必须有
+\[
+  \grad f(x^\ast)-\lambda^\ast\grad h(x^\ast)=0.
+\]
+在本例中
+\[
+  \grad f(x^\ast)=
+  \begin{bmatrix}1\\1\end{bmatrix},
+  \qquad
+  \grad h(x^\ast)=
+  \begin{bmatrix}2\\2\end{bmatrix},
+  \qquad
+  \lambda^\ast=\frac12.
+\]
+注意，这只是必要条件。例如 \((1,1)^\top\) 也满足同样形式的一阶乘子条件，但它是圆周上的最大点。
+\end{Example}
+
+\begin{Example}{不等式约束与互补条件}{}
+考虑
+\[
+  \min_x\; f(x)=x_1+x_2,
+  \qquad
+  g(x)=2-x_1^2-x_2^2\ge0.
+\]
+如果 \(g(x)>0\)，则 \(x\) 是内部点，小扰动在一阶上不受约束限制；若不存在下降方向，只能有
+\[
+  \grad f(x)=0.
+\]
+如果 \(g(x)=0\)，一阶可行方向需要满足
+\[
+  \grad g(x)^\top s\ge0.
+\]
+不存在同时满足
+\[
+  \grad f(x)^\top s<0,\qquad
+  \grad g(x)^\top s\ge0
+\]
+的方向时，几何上意味着 \(\grad f(x)\) 与 \(\grad g(x)\) 指向同一法向方向，即存在
+\[
+  \lambda\ge0,\qquad
+  \grad f(x)-\lambda\grad g(x)=0.
+\]
+把内部点和边界点合并，可得
+\[
+  \grad f(x)-\lambda\grad g(x)=0,
+  \qquad
+  \lambda\ge0,
+  \qquad
+  g(x)\ge0,
+  \qquad
+  \lambda g(x)=0.
+\]
+最后一个式子称为互补松弛（complementary slackness）：约束若不紧，则乘子为零；乘子若为正，则约束必须取等号。
+\end{Example}
+
+对一般问题，直觉上希望局部极小点满足
+\[
+\begin{array}{ll}
+\grad_x\mathcal{L}(x^\ast,\lambda^\ast)=0,\\[1mm]
+c_i(x^\ast)=0,\ i\in\mathcal{E}, &
+c_i(x^\ast)\ge0,\ i\in\mathcal{I},\\[1mm]
+\lambda_i^\ast\ge0,\ i\in\mathcal{I},&
+\lambda_i^\ast c_i(x^\ast)=0,\ i\in\mathcal{I}.
+\end{array}
+\]
+后面的内容要回答两个问题：
+\begin{enumerate}
+  \item 什么几何条件真正表达“没有可行下降方向”？
+  \item 在什么约束正则性假设下，这个几何条件可以化成上面的代数 KKT 条件？
+\end{enumerate}
+
+\subsection{几何观点：切锥与法锥}
+
+记可行域为
+\[
+  \Omega
+  =
+  \{x:\ c_i(x)=0,\ i\in\mathcal{E},\ c_i(x)\ge0,\ i\in\mathcal{I}\}.
+\]
+
+\begin{Definition}{切向量与切锥}{}
+设 \(\mathcal{K}\subseteq\R^n\)，\(x\in\mathcal{K}\)。若存在点列
+\[
+  z_k\in\mathcal{K},\qquad z_k\to x,
+\]
+以及正数列
+\[
+  \tau_k>0,\qquad \tau_k\downarrow0,
+\]
+使得
+\[
+  d=\lim_{k\to\infty}\frac{z_k-x}{\tau_k},
+\]
+则称 \(d\) 是 \(\mathcal{K}\) 在 \(x\) 处的切向量。所有切向量构成的集合称为切锥（tangent cone），记为
+\[
+  T_{\mathcal{K}}(x).
+\]
+\end{Definition}
+
+\begin{Definition}{锥与切锥}{}
+集合 \(S\) 称为锥，如果对任意 \(d\in S\) 和任意 \(\alpha>0\)，都有
+\[
+  \alpha d\in S.
+\]
+由定义可直接验证，\(T_{\mathcal{K}}(x)\) 是一个锥。它只依赖可行集的几何形状，而不依赖我们用哪组函数来描述这个可行集。
+\end{Definition}
+
+\begin{Lemma}{切向序列的一阶展开}{}
+若 \(d\in T_{\mathcal{K}}(x)\) 由 \(z_k\) 和 \(\tau_k\) 生成，则
+\[
+  z_k=x+\tau_kd+o(\tau_k).
+\]
+\end{Lemma}
+
+\begin{proof}
+由定义
+\[
+  \frac{z_k-x}{\tau_k}\to d.
+\]
+于是
+\[
+  z_k-x=\tau_k d+\tau_k o(1)=\tau_kd+o(\tau_k).
+\]
+\end{proof}
+
+\begin{Lemma}{几何一阶必要条件}{}
+若 \(x^\ast\) 是 \(C^1\) 目标函数 \(f\) 在可行域 \(\Omega\) 上的局部极小点，则
+\[
+  \grad f(x^\ast)^\top d\ge0,
+  \qquad
+  \forall d\in T_\Omega(x^\ast).
+\]
+\end{Lemma}
+
+\begin{proof}
+任取 \(d\in T_\Omega(x^\ast)\)。由切锥定义，存在可行点列
+\[
+  z_k=x^\ast+\tau_kd+o(\tau_k),
+  \qquad
+  \tau_k\downarrow0.
+\]
+由于 \(x^\ast\) 是局部极小点，当 \(k\) 足够大时
+\[
+  f(z_k)-f(x^\ast)\ge0.
+\]
+又由 \(f\in C^1\)，
+\[
+  f(z_k)-f(x^\ast)
+  =
+  \grad f(x^\ast)^\top(z_k-x^\ast)+o(\norm{z_k-x^\ast})
+  =
+  \tau_k\grad f(x^\ast)^\top d+o(\tau_k).
+\]
+两边除以 \(\tau_k>0\) 并令 \(k\to\infty\)，得到结论。
+\end{proof}
+
+\begin{Definition}{法锥}{}
+\(\mathcal{K}\) 在 \(x\) 处的法锥（normal cone）定义为切锥的极锥：
+\[
+  N_{\mathcal{K}}(x)
+  =
+  \{v:\ v^\top w\le0,\ \forall w\in T_{\mathcal{K}}(x)\}.
+\]
+也就是说，法向量与所有切向量的夹角都不小于 \(90^\circ\)。
+\end{Definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \fill[blue!8] (-2.4,0) rectangle (2.4,1.35);
+  \draw[thick] (-2.4,0) -- (2.4,0) node[right] {\(\partial\Omega\)};
+  \fill (0,0) circle (1.4pt) node[below left] {\(x^\ast\)};
+  \draw[->, thick, blue!70!black] (0,0) -- (1.55,0) node[below] {切向};
+  \draw[->, thick, blue!70!black] (0,0) -- (-0.9,0.8) node[left] {\(T_\Omega(x^\ast)\)};
+  \draw[->, very thick, red!70!black] (0,0) -- (0,-1.05)
+    node[below] {\(N_\Omega(x^\ast)\)};
+  \draw[->, thick, red!50!black] (0.65,0.95) -- (0.08,0.12)
+    node[midway,right] {\(\grad f(x^\ast)\)};
+  \node at (1.45,0.95) {可行侧};
+\end{tikzpicture}
+\caption{切锥与法锥的极性关系示意。按本讲约定 \(c_i(x)\ge0\)，若可行侧在边界上方，则法锥作为切锥的极锥指向下方；KKT 一阶必要条件写成 \(-\grad f(x^\ast)\in N_\Omega(x^\ast)\)。示意图根据 NW06 Chapter 12 的约束几何绘制 \cite{nocedal_wright_2006}。}
+\label{fig:tangent-normal-cones}
+\end{figure}
+
+\begin{Lemma}{法锥形式的一阶必要条件}{}
+若 \(x^\ast\) 是局部极小点，则
+\[
+  -\grad f(x^\ast)\in N_\Omega(x^\ast).
+\]
+\end{Lemma}
+
+\begin{proof}
+上一条定理给出
+\[
+  \grad f(x^\ast)^\top d\ge0,
+  \qquad
+  \forall d\in T_\Omega(x^\ast).
+\]
+等价地，
+\[
+  (-\grad f(x^\ast))^\top d\le0,
+  \qquad
+  \forall d\in T_\Omega(x^\ast),
+\]
+这正是 \(-\grad f(x^\ast)\in N_\Omega(x^\ast)\) 的定义。
+\end{proof}
+
+\subsection{代数观点：线性化可行方向}
+
+切锥表达了真实几何，但通常难以直接计算。优化算法更常使用约束函数的一阶线性化。
+
+\begin{Definition}{有效集}{}
+在可行点 \(x\) 处，有效集（active set）定义为
+\[
+  \mathcal{A}(x)
+  =
+  \mathcal{E}\cup\{i\in\mathcal{I}:\ c_i(x)=0\}.
+\]
+不等式约束 \(i\in\mathcal{I}\) 若满足 \(c_i(x)=0\)，称为有效约束；若满足 \(c_i(x)>0\)，称为无效约束。
+\end{Definition}
+
+\begin{Definition}{线性化可行锥}{}
+在可行点 \(x\) 处，线性化可行方向（linearized feasible directions）构成的集合为
+\[
+  \mathcal{F}(x)
+  =
+  \left\{
+  d:
+  \begin{array}{ll}
+    \grad c_i(x)^\top d=0, & i\in\mathcal{E},\\
+    \grad c_i(x)^\top d\ge0, & i\in\mathcal{A}(x)\cap\mathcal{I}.
+  \end{array}
+  \right\}.
+\]
+它也是一个锥。等式约束需要一阶保持为 \(0\)，有效不等式约束需要一阶不向不可行侧移动。
+\end{Definition}
+
+\begin{Example}{相同可行集，不同线性化}{}
+考虑圆周约束
+\[
+  c(x)=x_1^2+x_2^2-1=0,
+  \qquad
+  x^\ast=(1,0)^\top.
+\]
+此时
+\[
+  \grad c(x^\ast)=(2,0)^\top,
+\]
+所以
+\[
+  T_\Omega(x^\ast)=\mathcal{F}(x^\ast)=\{d\in\R^2:\ d_1=0\}.
+\]
+若把同一个可行集写成
+\[
+  \tilde{c}(x)=(x_1^2+x_2^2-1)^2=0,
+\]
+则仍有
+\[
+  T_\Omega(x^\ast)=\{d:\ d_1=0\},
+\]
+但
+\[
+  \grad\tilde{c}(x^\ast)=0,
+\]
+从而
+\[
+  \mathcal{F}(x^\ast)=\R^2.
+\]
+这说明线性化可行锥依赖约束表示；若表示退化，它可能无法反映真实几何。
+\end{Example}
+
+\begin{Definition}{LICQ 正则性条件}{}
+若可行点 \(x\) 处所有有效约束梯度
+\[
+  \{\grad c_i(x):\ i\in\mathcal{A}(x)\}
+\]
+线性无关，则称线性无关约束规范（linear independence constraint qualification, LICQ）在 \(x\) 处成立。满足 LICQ 的点也称为正则点。
+\end{Definition}
+
+\begin{Lemma}{切锥与线性化可行锥的关系}{}
+对任意可行点 \(x^\ast\)，都有
+\[
+  T_\Omega(x^\ast)\subseteq\mathcal{F}(x^\ast).
+\]
+若 LICQ 在 \(x^\ast\) 处成立，则
+\[
+  T_\Omega(x^\ast)=\mathcal{F}(x^\ast).
+\]
+\end{Lemma}
+
+\begin{proof}
+先证包含关系。任取 \(d\in T_\Omega(x^\ast)\)，则存在可行点列
+\[
+  z_k=x^\ast+\tau_kd+o(\tau_k),
+  \qquad
+  \tau_k\downarrow0.
+\]
+对等式约束 \(i\in\mathcal{E}\)，有
+\[
+  0=c_i(z_k)-c_i(x^\ast)
+  =
+  \tau_k\grad c_i(x^\ast)^\top d+o(\tau_k).
+\]
+除以 \(\tau_k\) 并取极限，得
+\[
+  \grad c_i(x^\ast)^\top d=0.
+\]
+对有效不等式 \(i\in\mathcal{A}(x^\ast)\cap\mathcal{I}\)，由可行性得
+\[
+  c_i(z_k)\ge0=c_i(x^\ast),
+\]
+因此
+\[
+  0\le c_i(z_k)-c_i(x^\ast)
+  =
+  \tau_k\grad c_i(x^\ast)^\top d+o(\tau_k).
+\]
+同样除以 \(\tau_k\) 并取极限，得
+\[
+  \grad c_i(x^\ast)^\top d\ge0.
+\]
+故 \(d\in\mathcal{F}(x^\ast)\)。
+
+反向包含需要 LICQ。证明思想是：给定 \(d\in\mathcal{F}(x^\ast)\)，希望构造真实可行曲线
+\[
+  z(t)=x^\ast+td+o(t).
+\]
+在 LICQ 下，有效约束梯度矩阵满行秩，因此可以用隐函数定理在法向方向上对 \(x^\ast+td\) 做 \(o(t)\) 级修正，使所有等式约束以及一阶紧贴的有效不等式保持为等号；那些一阶导数为正的有效不等式，在足够小的 \(t>0\) 下自动保持非负；无效不等式由连续性保持严格正。于是得到可行曲线 \(z(t)\)，并满足
+\[
+  d=\lim_{t\downarrow0}\frac{z(t)-x^\ast}{t}.
+\]
+所以 \(d\in T_\Omega(x^\ast)\)。完整构造见 NW06 Lemma 12.2。
+\end{proof}
+
+\begin{Theorem}{隐函数定理}{}
+设
+\[
+  F:\R^n\times\R^m\to\R^n
+\]
+为 \(C^1\) 映射，且
+\[
+  F(y,x)=0.
+\]
+若关于 \(y\) 的导数矩阵
+\[
+  \nabla_yF(y,x)
+\]
+非奇异，则在 \(x\) 的某个邻域内存在 \(C^1\) 函数 \(\varphi\)，使得
+\[
+  \varphi(x)=y,
+  \qquad
+  F(\varphi(z),z)=0.
+\]
+并且
+\[
+  \nabla\varphi(z)
+  =
+  -\bigl(\nabla_yF(\varphi(z),z)\bigr)^{-1}
+  \nabla_xF(\varphi(z),z).
+\]
+\end{Theorem}
+
+\begin{proof}
+这是后面 LICQ 证明中用到的标准工具。可令
+\[
+  G(y,x)=(F(y,x),x).
+\]
+其 Jacobi 矩阵具有分块形式
+\[
+  DG(y,x)
+  =
+  \begin{bmatrix}
+    \nabla_yF(y,x) & \nabla_xF(y,x)\\
+    0 & I
+  \end{bmatrix}.
+\]
+若 \(\nabla_yF(y,x)\) 非奇异，则 \(DG(y,x)\) 非奇异。由反函数定理，\(G\) 局部可逆。把逆映射的第一部分固定为 \(0\)，即可得到满足
+\[
+  F(\varphi(z),z)=0
+\]
+的隐函数 \(\varphi\)。对该恒等式求导得到
+\[
+  \nabla_yF(\varphi(z),z)\nabla\varphi(z)
+  +
+  \nabla_xF(\varphi(z),z)=0,
+\]
+从而得到导数公式。
+\end{proof}
+
+\subsection{Farkas 引理与 KKT 条件}
+
+\begin{Lemma}{Farkas 引理}{}
+令
+\[
+  K=\{By+Cw:\ y\ge0,\ w\in\R^p\},
+\]
+其中 \(B\in\R^{n\times m}\)、\(C\in\R^{n\times p}\)。对任意 \(g\in\R^n\)，下列两个命题恰有一个成立：
+\[
+  g\in K,
+\]
+或者存在 \(d\in\R^n\)，使得
+\[
+  g^\top d<0,\qquad
+  B^\top d\ge0,\qquad
+  C^\top d=0.
+\]
+\end{Lemma}
+
+\begin{proof}
+若 \(g\in K\)，则存在 \(y\ge0\) 和 \(w\)，使
+\[
+  g=By+Cw.
+\]
+若同时存在满足第二组条件的 \(d\)，则
+\[
+  g^\top d
+  =
+  y^\top B^\top d+w^\top C^\top d
+  \ge0,
+\]
+这与 \(g^\top d<0\) 矛盾。因此两个命题不可能同时成立。
+
+若 \(g\notin K\)，由于 \(K\) 是闭凸多面锥，可用分离超平面定理把 \(g\) 与 \(K\) 分开：存在 \(d\)，使
+\[
+  g^\top d<0,
+  \qquad
+  u^\top d\ge0,\quad \forall u\in K.
+\]
+取 \(u=By\) 且 \(y\ge0\)，得到
+\[
+  B^\top d\ge0.
+\]
+又因为对任意 \(w\)，\(Cw\in K\) 且 \(C(-w)\in K\)，所以
+\[
+  w^\top C^\top d\ge0,
+  \qquad
+  -w^\top C^\top d\ge0,
+  \qquad \forall w,
+\]
+从而
+\[
+  C^\top d=0.
+\]
+这给出第二个命题。
+\end{proof}
+
+\begin{Theorem}{LICQ 下的 KKT 必要条件}{}
+设 \(x^\ast\) 是局部极小点，\(f\) 与 \(c_i\) 连续可微，并且 LICQ 在 \(x^\ast\) 处成立。则存在乘子向量 \(\lambda^\ast\)，使
+\[
+\begin{array}{ll}
+\grad_x\mathcal{L}(x^\ast,\lambda^\ast)=0,\\[1mm]
+c_i(x^\ast)=0,\ i\in\mathcal{E}, &
+c_i(x^\ast)\ge0,\ i\in\mathcal{I},\\[1mm]
+\lambda_i^\ast\ge0,\ i\in\mathcal{I},&
+\lambda_i^\ast c_i(x^\ast)=0,\ i\in\mathcal{I}.
+\end{array}
+\]
+这些条件称为 Karush--Kuhn--Tucker 条件，简称 KKT 条件。
+\end{Theorem}
+
+\begin{proof}
+由几何一阶必要条件，
+\[
+  \grad f(x^\ast)^\top d\ge0,
+  \qquad
+  \forall d\in T_\Omega(x^\ast).
+\]
+LICQ 给出
+\[
+  T_\Omega(x^\ast)=\mathcal{F}(x^\ast),
+\]
+因此不存在 \(d\) 同时满足
+\[
+  \grad f(x^\ast)^\top d<0,
+\]
+\[
+  \grad c_i(x^\ast)^\top d=0,\qquad i\in\mathcal{E},
+\]
+以及
+\[
+  \grad c_i(x^\ast)^\top d\ge0,
+  \qquad i\in\mathcal{A}(x^\ast)\cap\mathcal{I}.
+\]
+把 Farkas 引理应用于由有效不等式梯度和等式梯度生成的锥。由于分离情形不可能发生，只能有
+\[
+  \grad f(x^\ast)
+  =
+  \sum_{i\in\mathcal{E}}\lambda_i^\ast\grad c_i(x^\ast)
+  +
+  \sum_{i\in\mathcal{A}(x^\ast)\cap\mathcal{I}}
+  \lambda_i^\ast\grad c_i(x^\ast),
+\]
+其中有效不等式的乘子满足 \(\lambda_i^\ast\ge0\)。对无效不等式取
+\[
+  \lambda_i^\ast=0,\qquad i\in\mathcal{I}\setminus\mathcal{A}(x^\ast).
+\]
+于是
+\[
+  \grad f(x^\ast)
+  -
+  \sum_{i\in\mathcal{E}\cup\mathcal{I}}
+  \lambda_i^\ast\grad c_i(x^\ast)
+  =
+  0,
+\]
+这正是
+\[
+  \grad_x\mathcal{L}(x^\ast,\lambda^\ast)=0.
+\]
+可行性来自 \(x^\ast\in\Omega\)。互补性也成立：有效不等式满足 \(c_i(x^\ast)=0\)，无效不等式乘子被定义为 \(0\)。
+\end{proof}
+
+\begin{Lemma}{线性有效约束下的切锥等价}{}
+若在可行点 \(x^\ast\) 处，所有有效约束 \(c_i,\ i\in\mathcal{A}(x^\ast)\)，都是线性函数，则
+\[
+  T_\Omega(x^\ast)=\mathcal{F}(x^\ast).
+\]
+\end{Lemma}
+
+\begin{proof}
+由切锥与线性化可行锥的包含关系总有 \(T_\Omega(x^\ast)\subseteq\mathcal{F}(x^\ast)\)。反过来，任取
+\[
+  d\in\mathcal{F}(x^\ast).
+\]
+令
+\[
+  z(t)=x^\ast+td,\qquad t>0.
+\]
+对有效等式约束，由线性性和 \(\grad c_i(x^\ast)^\top d=0\) 得
+\[
+  c_i(z(t))=c_i(x^\ast)+t\grad c_i(x^\ast)^\top d=0.
+\]
+对有效不等式约束，由线性性和 \(\grad c_i(x^\ast)^\top d\ge0\) 得
+\[
+  c_i(z(t))=c_i(x^\ast)+t\grad c_i(x^\ast)^\top d\ge0.
+\]
+无效不等式在 \(x^\ast\) 处严格为正，由连续性知 \(t\) 足够小时仍保持正。于是 \(z(t)\) 对充分小的 \(t>0\) 可行，并且
+\[
+  d=\lim_{t\downarrow0}\frac{z(t)-x^\ast}{t},
+\]
+所以 \(d\in T_\Omega(x^\ast)\)。故两者相等。
+\end{proof}
+
+\begin{Remark}{约束规范之间的关系}{}
+LICQ 不是唯一的约束规范（constraint qualification, CQ）。
+常见约束规范还包括 MFCQ、ACQ 和 GCQ。通常有蕴含链
+\[
+  \mathrm{LICQ}\Longrightarrow\mathrm{MFCQ}
+  \Longrightarrow\mathrm{ACQ}\Longrightarrow\mathrm{GCQ}.
+\]
+本讲只需要掌握：约束规范的作用是保证线性化模型准确反映局部可行几何，从而让几何必要条件转化成 KKT 代数条件。
+\end{Remark}
+
+\begin{Definition}{严格互补性}{}
+若对每个不等式约束 \(i\in\mathcal{I}\)，\(\lambda_i^\ast\) 与 \(c_i(x^\ast)\) 中恰有一个为零，则称严格互补性（strict complementarity）成立。等价地，所有有效不等式都满足
+\[
+  \lambda_i^\ast>0.
+\]
+有效且乘子为正的不等式称为非退化有效约束；有效但乘子为零的不等式称为退化有效约束。
+\end{Definition}
+
+\begin{Remark}{严格互补性的算法意义}{}
+严格互补性通常能帮助算法识别有效集。若某个有效不等式具有正乘子，则它在解附近对目标值有一阶影响，算法更容易把它与无效约束区分开。
+\end{Remark}
+
+\begin{Lemma}{LICQ 下乘子的唯一性}{}
+若 \(x^\ast\) 满足 KKT 条件，并且 LICQ 在 \(x^\ast\) 处成立，则 KKT 乘子 \(\lambda^\ast\) 唯一。
+\end{Lemma}
+
+\begin{proof}
+若 \(\lambda\) 和 \(\mu\) 都满足驻点条件，则相减得
+\[
+  \sum_{i\in\mathcal{A}(x^\ast)}
+  (\lambda_i-\mu_i)\grad c_i(x^\ast)=0.
+\]
+这里只需保留有效约束，因为无效不等式乘子由互补性为零。LICQ 表明这些有效约束梯度线性无关，因此所有系数都为零，即
+\[
+  \lambda_i=\mu_i,\qquad i\in\mathcal{A}(x^\ast).
+\]
+无效不等式乘子也都为零，所以乘子向量唯一。
+\end{proof}
+
+\subsection{二阶最优性条件}
+
+KKT 条件只使用一阶信息。若方向 \(w\in\mathcal{F}(x^\ast)\) 满足
+\[
+  \grad f(x^\ast)^\top w>0,
+\]
+它在一阶上显然不是下降方向。真正需要二阶信息判断的是那些一阶项无法区分的方向。
+
+\begin{Definition}{临界锥}{}
+设 \((x^\ast,\lambda^\ast)\) 满足 KKT 条件。临界锥（critical cone）定义为
+\[
+  \mathcal{C}(x^\ast,\lambda^\ast)
+  =
+  \left\{
+  w\in\mathcal{F}(x^\ast):
+  \grad c_i(x^\ast)^\top w=0,\ 
+  \forall i\in\mathcal{A}(x^\ast)\cap\mathcal{I}
+  \text{ 且 }\lambda_i^\ast>0
+  \right\}.
+\]
+也就是说，临界方向不仅满足线性化可行性，还必须在所有正乘子的有效不等式上一阶紧贴。
+\end{Definition}
+
+\begin{Remark}{为什么叫临界方向}{}
+若 \(w\in\mathcal{C}(x^\ast,\lambda^\ast)\)，则由 KKT 驻点条件
+\[
+  \grad f(x^\ast)
+  =
+  \sum_i\lambda_i^\ast\grad c_i(x^\ast)
+\]
+和临界锥定义可得
+\[
+  \grad f(x^\ast)^\top w
+  =
+  \sum_i\lambda_i^\ast
+  \grad c_i(x^\ast)^\top w
+  =
+  0.
+\]
+因此仅靠一阶信息无法判断沿 \(w\) 移动时目标是上升还是下降；二阶条件正是在这些方向上检查 Lagrange 函数的曲率。
+\end{Remark}
+
+\begin{Theorem}{二阶必要条件}{}
+设 \(x^\ast\) 是局部极小点，\(f\) 与 \(c_i\) 二阶连续可微，并且 LICQ 在 \(x^\ast\) 处成立。令 \(\lambda^\ast\) 为对应的 KKT 乘子。则
+\[
+  w^\top\grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)w\ge0,
+  \qquad
+  \forall w\in\mathcal{C}(x^\ast,\lambda^\ast).
+\]
+\end{Theorem}
+
+\begin{proof}
+任取 \(w\in\mathcal{C}(x^\ast,\lambda^\ast)\)。在 LICQ 下，可以使用切锥与线性化可行锥关系证明中的隐函数构造，取 \(t_k\downarrow0\)，并构造可行点列
+\[
+  z_k=x^\ast+t_kw+o(t_k),
+\]
+使得对所有有效约束都有精确关系
+\[
+  c_i(z_k)
+  =
+  t_k\grad c_i(x^\ast)^\top w.
+\]
+对无效不等式，由互补性有 \(\lambda_i^\ast=0\)。因此
+\[
+  \sum_{i\in\mathcal{E}\cup\mathcal{I}}
+  \lambda_i^\ast c_i(z_k)
+  =
+  t_k
+  \sum_{i\in\mathcal{A}(x^\ast)}
+  \lambda_i^\ast\grad c_i(x^\ast)^\top w.
+\]
+由于 \(w\) 是临界方向，右端为 \(0\)，于是
+\[
+  \mathcal{L}(z_k,\lambda^\ast)=f(z_k).
+\]
+另一方面，由互补性
+\[
+  \mathcal{L}(x^\ast,\lambda^\ast)=f(x^\ast),
+\]
+由驻点条件
+\[
+  \grad_x\mathcal{L}(x^\ast,\lambda^\ast)=0.
+\]
+对 Lagrange 函数作二阶 Taylor 展开：
+\[
+\begin{aligned}
+  \mathcal{L}(z_k,\lambda^\ast)
+  &=
+  \mathcal{L}(x^\ast,\lambda^\ast)
+  +
+  \frac12
+  (z_k-x^\ast)^\top
+  \grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)
+  (z_k-x^\ast)
+  +
+  o(\norm{z_k-x^\ast}^2)\\
+  &=
+  f(x^\ast)
+  +
+  \frac12t_k^2
+  w^\top\grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)w
+  +
+  o(t_k^2).
+\end{aligned}
+\]
+因为 \(z_k\) 可行且 \(x^\ast\) 是局部极小点，
+\[
+  f(z_k)\ge f(x^\ast).
+\]
+若上式中的二次型为负，则 \(k\) 充分大时会得到 \(f(z_k)<f(x^\ast)\)，矛盾。因此该二次型必须非负。
+\end{proof}
+
+\begin{Theorem}{二阶充分条件}{}
+设可行点 \(x^\ast\) 与乘子 \(\lambda^\ast\) 满足 KKT 条件。若
+\[
+  w^\top\grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)w>0,
+  \qquad
+  \forall\,0\ne w\in\mathcal{C}(x^\ast,\lambda^\ast),
+\]
+则 \(x^\ast\) 是严格局部极小点。
+\end{Theorem}
+
+\begin{proof}
+由于临界锥与单位球的交集是紧集，严格正定性推出存在 \(\sigma>0\)，使得
+\[
+  w^\top\grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)w
+  \ge
+  \sigma\norm{w}^2,
+  \qquad
+  \forall w\in\mathcal{C}(x^\ast,\lambda^\ast).
+\]
+反设 \(x^\ast\) 不是严格局部极小点，则存在可行点列 \(z_k\to x^\ast\)、\(z_k\ne x^\ast\)，使得
+\[
+  f(z_k)\le f(x^\ast)+o(\norm{z_k-x^\ast}^2).
+\]
+令
+\[
+  t_k=\norm{z_k-x^\ast},
+  \qquad
+  d_k=\frac{z_k-x^\ast}{t_k}.
+\]
+取子列可设 \(d_k\to d\)，且 \(\norm{d}=1\)。可行性的一阶展开给出
+\[
+  d\in\mathcal{F}(x^\ast).
+\]
+利用 KKT 驻点和互补性，
+\[
+  \grad f(x^\ast)^\top d
+  =
+  \sum_i\lambda_i^\ast\grad c_i(x^\ast)^\top d
+  \ge0.
+\]
+另一方面，由 \(f(z_k)\le f(x^\ast)+o(t_k^2)\) 的一阶展开可得
+\[
+  \grad f(x^\ast)^\top d\le0.
+\]
+因此两者相等。于是所有 \(\lambda_i^\ast>0\) 的有效不等式都必须满足
+\[
+  \grad c_i(x^\ast)^\top d=0,
+\]
+故
+\[
+  d\in\mathcal{C}(x^\ast,\lambda^\ast).
+\]
+又 \(\norm{d}=1\)，所以
+\[
+  d^\top\grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)d\ge\sigma.
+\]
+
+由于可行性和不等式乘子非负，
+\[
+  \mathcal{L}(z_k,\lambda^\ast)
+  =
+  f(z_k)-\sum_i\lambda_i^\ast c_i(z_k)
+  \le
+  f(z_k),
+\]
+等价地
+\[
+  f(z_k)\ge\mathcal{L}(z_k,\lambda^\ast).
+\]
+对 \(\mathcal{L}\) 在 \(x^\ast\) 处二阶展开，并用驻点条件消去一阶项：
+\[
+\begin{aligned}
+  \mathcal{L}(z_k,\lambda^\ast)-\mathcal{L}(x^\ast,\lambda^\ast)
+  &=
+  \frac12
+  (z_k-x^\ast)^\top
+  \grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)
+  (z_k-x^\ast)
+  +
+  o(t_k^2)\\
+  &=
+  \frac12t_k^2
+  d_k^\top
+  \grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)
+  d_k
+  +
+  o(t_k^2).
+\end{aligned}
+\]
+令 \(k\to\infty\)，二次项最终至少为 \((\sigma/4)t_k^2\)。于是
+\[
+  f(z_k)\ge f(x^\ast)+\frac{\sigma}{4}t_k^2
+\]
+对充分大的 \(k\) 成立，这与反设矛盾。因此 \(x^\ast\) 是严格局部极小点。
+\end{proof}
+
+\begin{Remark}{充分条件不需要 LICQ}{}
+二阶必要条件需要从局部极小点推出 KKT 乘子和临界方向曲线，因此这里使用了 LICQ。二阶充分条件的逻辑相反：它从一个已经满足 KKT 的可行点出发，只要 Lagrange Hessian 在临界锥上严格正，就能推出严格局部最优；这个结论本身不要求 LICQ。
+\end{Remark}
+
+\begin{Example}{二阶条件检验}{}
+回到约束
+\[
+  g(x)=2-x_1^2-x_2^2\ge0
+\]
+下最小化 \(f(x)=x_1+x_2\) 的例子。解为
+\[
+  x^\ast=(-1,-1)^\top,\qquad \lambda^\ast=\frac12.
+\]
+Lagrange 函数为
+\[
+  \mathcal{L}(x,\lambda)
+  =
+  x_1+x_2-\lambda(2-x_1^2-x_2^2),
+\]
+因此
+\[
+  \grad_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)
+  =
+  2\lambda^\ast I
+  =
+  I.
+\]
+由于 \(I\) 在所有非零方向上都正定，当然也在临界锥上正定，所以二阶充分条件成立，\(x^\ast\) 是严格局部极小点。事实上，本例中它也是全局极小点。
+\end{Example}
+
+\begin{Remark}{本讲复习重点}{}
+复习约束最优性条件时应优先掌握：
+\begin{itemize}
+  \item NLP 模型和本讲采用的 \(c_i(x)\ge0\) 不等式符号约定；
+  \item 等式/不等式乘子的几何含义和互补松弛；
+  \item 切锥、法锥、线性化可行锥和有效集之间的关系；
+  \item LICQ、MFCQ、Farkas 引理和 KKT 必要条件的逻辑链条；
+  \item 临界锥上的二阶必要条件和二阶充分条件。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+约束优化的最优性条件本质上是几何条件：目标梯度不能沿任何可行一阶方向继续下降。
+KKT 条件把这个几何事实写成 Lagrange 函数的驻点方程、可行性和互补松弛；二阶条件再用
+Lagrangian Hessian 在临界锥上的曲率区分候选点是否真正给出局部极小。
+\end{Remark}

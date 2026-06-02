@@ -1,0 +1,41 @@
+% !TeX program = xelatex
+\documentclass[12pt, a4paper, fontset=fandol]{ctexart}
+
+\input{preamble/packages}
+\input{preamble/theoremstyle}
+\input{preamble/macros}
+
+\title{Numerical Optimization Graduate Course Notes}
+\author{Vincent}
+\date{\today}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{frontmatter/cover}
+\clearpage
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{sections/01-course-overview}
+\input{sections/02-basic-theory-differentials}
+\input{sections/03-line-search-steepest-descent}
+\input{sections/04-conjugate-gradient-newton}
+\input{sections/05-constrained-optimality}
+\input{sections/06-linear-programming}
+\input{sections/07-unconstrained-nonsmooth-overview}
+\input{sections/08-nonlinear-programming}
+\input{sections/09-unconstrained-nonsmooth-subdifferential}
+\input{sections/10-unconstrained-nonsmooth-algorithms}
+\input{sections/11-unconstrained-nonsmooth-proximal-gradient}
+\input{sections/12-duality}
+\input{sections/13-duality-applications}
+\input{sections/99-coverage-report}
+
+\input{backmatter/afterword}
+\input{backmatter/textbooks}
+\input{backmatter/bibliography}
+
+\end{document}

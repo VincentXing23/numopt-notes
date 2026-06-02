@@ -1,0 +1,518 @@
+\section[Lecture 10: 非光滑无约束优化 II]{Lecture 10: 非光滑无约束优化 II：次梯度算法与梯度采样}
+
+\begin{Remark}{来源与参考文献}{}
+本讲以 PPT \texttt{2026\_04\_2\_Slides\_Grad\_NumOpt} 为主线，讨论非光滑无约束优化中的两类基础算法：
+凸函数的次梯度法（subgradient method）和局部 Lipschitz 非凸函数的梯度采样法
+（gradient sampling method）。次梯度法的基本递推和复杂度估计主要参考 Beck Chapter 8
+\cite{beck_2017}；Clarke 最速下降方向沿用上一讲的 Clarke 次微分工具
+\cite{clarke_1990}；梯度采样算法及其收敛结论主要参考 Burke--Lewis--Overton
+\cite{burke_lewis_overton_2005}。PPT 最后列出的若干扩展算法参考
+\cite{mahdavi_amiri_yousefpour_2012,lewis_overton_2013,yousefpour_2016}。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_04\_2} 的主要内容：凸 Lipschitz 问题的次梯度法、固定步长误差邻域、
+递减步长收敛条件、Clarke 最速下降方向、Goldstein--Clarke 型 \(G_\epsilon(x)\) 外近似、
+有限采样集合 \(G_{\epsilon,m}(x)\)、采样下降方向的最小范数 QP、梯度采样算法、线搜索终止解释、
+固定采样半径下的近似驻点收敛结论，以及若干梯度采样和非光滑 quasi-Newton 扩展。
+\end{Remark}
+
+\subsection{凸函数的次梯度法}
+
+先考虑凸、全局 Lipschitz 连续的无约束问题
+\[
+  \min_{x\in\R^n} f(x),
+  \qquad
+  f_\ast=\min_{x\in\R^n} f(x),
+\]
+并假设最优解集合非空。与光滑梯度法不同，次梯度法通常不是下降算法；它依赖预先给定的步长序列，而不是线搜索。
+
+\begin{AlgorithmBox}{次梯度法}{}
+给定初始点 \(x_0\)。取 \(g_0\in\partial f(x_0)\)，并令 \(k=0\)。重复：
+\begin{enumerate}
+  \item 选择步长 \(\alpha_k\ge0\)，更新
+  \[
+    x_{k+1}=x_k-\alpha_k g_k.
+  \]
+  \item 取新的次梯度 \(g_{k+1}\in\partial f(x_{k+1})\)。
+  \item 令 \(k\leftarrow k+1\)。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{次梯度方向不一定下降}{}
+即使 \(f\) 是凸函数，\(-g\) 也不一定是 \(x\) 处的下降方向。考虑
+\[
+  f(x_1,x_2)=|x_1|+2|x_2|.
+\]
+在 \(x=(1,0)\) 处有
+\[
+  \partial f(1,0)=\{(1,s): |s|\le2\}.
+\]
+取 \(g=(1,2)\in\partial f(1,0)\)，则沿方向 \(-g\) 有
+\[
+  f((1,0)-t(1,2))
+  =
+  |1-t|+4t
+  =
+  1+3t,\qquad 0<t\le1.
+\]
+因此任意足够小的正步长都会使函数值上升。这说明次梯度法的核心分析对象通常是
+``已见过的最优函数值''
+\[
+  f_k^\ast=\min_{0\le i\le k}f(x_i),
+\]
+而不是单调下降的 \(f(x_k)\)。
+\end{Remark}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/textbooks/beck-fig-8-2-subgradient-iterations.jpg}
+\caption{次梯度法的非单调现象：左图显示迭代函数值 \(f^k\) 可以频繁上升，而已见过的最优值 \(f^k_{\mathrm{best}}\) 更稳定；右图显示 Polyak 步长下的前 100 次迭代轨迹。该例只说明算法现象，本讲的收敛估计仍依赖凸性、全局 Lipschitz 连续性和相应步长条件。图源：Beck Figure 8.2 \cite{beck_2017}，由本地教材转写稿配图整理。}
+\label{fig:beck-subgradient-iterations}
+\end{figure}
+
+\begin{Theorem}{固定步长的误差邻域}{}
+设 \(f:\R^n\to\R\) 是凸函数且全局 Lipschitz 连续，即存在常数 \(L>0\)，使得
+\[
+  |f(x)-f(y)|\le L\norm{x-y},
+  \qquad \forall x,y\in\R^n.
+\]
+若次梯度法使用固定步长 \(\alpha>0\)，则
+\[
+  \lim_{k\to\infty} f_k^\ast
+  \le
+  f_\ast+\frac{L^2\alpha}{2}.
+\]
+\end{Theorem}
+
+\begin{proof}
+取任一最优解 \(x_\ast\)。全局 Lipschitz 连续的凸函数满足
+\[
+  \norm{g}\le L,\qquad \forall g\in\partial f(x),\ \forall x.
+\]
+由迭代式和次梯度不等式，
+\[
+\begin{aligned}
+  \norm{x_{k+1}-x_\ast}^2
+  &=
+  \norm{x_k-x_\ast-\alpha g_k}^2\\
+  &=
+  \norm{x_k-x_\ast}^2
+  -2\alpha g_k^\top(x_k-x_\ast)
+  +\alpha^2\norm{g_k}^2\\
+  &\le
+  \norm{x_k-x_\ast}^2
+  -2\alpha\bigl(f(x_k)-f_\ast\bigr)
+  +\alpha^2L^2.
+\end{aligned}
+\]
+对 \(k=0,\ldots,N\) 求和得
+\[
+  2\alpha\sum_{k=0}^N\bigl(f(x_k)-f_\ast\bigr)
+  \le
+  \norm{x_0-x_\ast}^2+(N+1)\alpha^2L^2.
+\]
+因为 \(f_N^\ast-f_\ast\le (N+1)^{-1}\sum_{k=0}^N(f(x_k)-f_\ast)\)，有
+\[
+  f_N^\ast-f_\ast
+  \le
+  \frac{\norm{x_0-x_\ast}^2}{2\alpha(N+1)}
+  +
+  \frac{\alpha L^2}{2}.
+\]
+令 \(N\to\infty\) 即得结论。由于 \(f_N^\ast\) 单调不增且下界为 \(f_\ast\)，其极限存在。
+\end{proof}
+
+\begin{Remark}{固定步长不能保证精确收敛}{}
+固定步长误差邻域结论只说明固定步长可以把最优函数值推进到一个 \(O(\alpha)\) 的邻域。若希望对任意
+\(\epsilon>0\) 保证 \(f_k^\ast-f_\ast\le\epsilon\)，需要让步长随精度要求减小。由证明中的估计，若记
+\(R=\norm{x_0-x_\ast}\)，取 \(\alpha=\epsilon/L^2\)，则当
+\[
+  k+1\ge \frac{R^2L^2}{\epsilon^2}
+\]
+时有 \(f_k^\ast-f_\ast\le\epsilon\)。这给出典型的 \(O(1/\epsilon^2)\) 复杂度，也就是
+\(O(1/\sqrt{k})\) 的函数值误差阶。
+\end{Remark}
+
+\begin{Theorem}{递减步长的收敛性}{}
+设 \(f:\R^n\to\R\) 是凸函数且全局 Lipschitz 连续，Lipschitz 常数为 \(L\)。若次梯度法步长满足
+\[
+  \alpha_k\ge0,\qquad
+  \sum_{k=0}^\infty\alpha_k^2<\infty,
+  \qquad
+  \sum_{k=0}^\infty\alpha_k=\infty,
+\]
+则
+\[
+  \lim_{k\to\infty}f_k^\ast=f_\ast.
+\]
+\end{Theorem}
+
+\begin{proof}
+仍取任一最优解 \(x_\ast\)。与固定步长情形相同，有
+\[
+  \norm{x_{k+1}-x_\ast}^2
+  \le
+  \norm{x_k-x_\ast}^2
+  -2\alpha_k\bigl(f(x_k)-f_\ast\bigr)
+  +\alpha_k^2L^2.
+\]
+求和到 \(N\) 得
+\[
+  2\sum_{k=0}^N\alpha_k\bigl(f(x_k)-f_\ast\bigr)
+  \le
+  \norm{x_0-x_\ast}^2
+  +L^2\sum_{k=0}^N\alpha_k^2.
+\]
+右端在 \(N\to\infty\) 时有界。若 \(f_k^\ast\) 的极限严格大于 \(f_\ast\)，则存在
+\(\varepsilon>0\) 和 \(K\)，使得所有 \(k\ge K\) 都有
+\[
+  f(x_k)-f_\ast\ge f_k^\ast-f_\ast\ge\varepsilon.
+\]
+于是
+\[
+  \sum_{k=K}^N\alpha_k\bigl(f(x_k)-f_\ast\bigr)
+  \ge
+  \varepsilon\sum_{k=K}^N\alpha_k\to\infty,
+\]
+与上式右端有界矛盾。故 \(\lim_k f_k^\ast=f_\ast\)。
+\end{proof}
+
+\begin{Remark}{不能像光滑情形一样加速}{}
+对梯度 Lipschitz 连续的光滑凸函数，Nesterov 加速可达到 \(O(1/k^2)\) 函数值误差阶，并且这是该模型类中的最优阶。
+对一般 Lipschitz 连续凸函数，仅依赖一阶次梯度信息时最优阶为 \(O(1/\sqrt{k})\)。非光滑性造成的困难不只是函数不可微，
+更体现在一阶信息本身无法稳定给出下降方向和二阶型曲率信息。
+\end{Remark}
+
+\subsection{Clarke 最速下降方向}
+
+现在转向局部 Lipschitz 连续、可能非凸的函数。设 \(f\) 在 \(x\) 附近局部 Lipschitz 连续。由上一讲的 Clarke 次微分性质，
+\[
+  f^\circ(x;d)=\max_{w\in\partial_C f(x)}w^\top d.
+\]
+因此自然的单位球最速下降模型是
+\[
+  \min_{\norm{d}\le1} f^\circ(x;d)
+  =
+  \min_{\norm{d}\le1}\max_{w\in\partial_C f(x)}w^\top d.
+\]
+若最小值为负，则对应方向是 Clarke 意义下的下降方向；若最小值为零，则 \(0\in\partial_C f(x)\)，即 \(x\)
+满足 Clarke 驻点条件。
+
+\begin{Lemma}{紧凸集的距离与支撑函数}{}
+设 \(G\subset\R^n\) 是非空紧凸集，则
+\[
+  \min_{\norm{d}\le1}\max_{g\in G}g^\top d
+  =
+  -\operatorname{dist}(0,G),
+\]
+其中
+\[
+  \operatorname{dist}(0,G)=\min_{g\in G}\norm{g}.
+\]
+若 \(\bar{g}\in G\)、\(\bar{g}\ne0\) 且
+\(\norm{\bar{g}}=\operatorname{dist}(0,G)\)，则
+\[
+  \bar{d}=-\frac{\bar{g}}{\norm{\bar{g}}}
+\]
+是右侧最小化问题的解。
+\end{Lemma}
+
+\begin{proof}
+若 \(0\in G\)，则对任意 \(d\) 有 \(\max_{g\in G}g^\top d\ge0\)，而取 \(d=0\) 得最小值为
+\(0=-\operatorname{dist}(0,G)\)。
+
+下面设 \(0\notin G\)。由于 \(G\) 非空紧凸，存在唯一投影
+\[
+  \bar{g}=\argmin_{g\in G}\norm{g}.
+\]
+投影的一阶条件给出
+\[
+  \bar{g}^\top(g-\bar{g})\ge0,
+  \qquad \forall g\in G,
+\]
+即 \(g^\top\bar{g}\ge\norm{\bar{g}}^2\)。令
+\(\bar{d}=-\bar{g}/\norm{\bar{g}}\)，则
+\[
+  g^\top\bar{d}\le-\norm{\bar{g}},
+  \qquad \forall g\in G,
+\]
+并且在 \(g=\bar{g}\) 处取等号，所以
+\[
+  \max_{g\in G}g^\top\bar{d}=-\norm{\bar{g}}.
+\]
+另一方面，对任意 \(\norm{d}\le1\)，有
+\[
+  \max_{g\in G}g^\top d\ge\bar{g}^\top d
+  \ge-\norm{\bar{g}}\norm{d}
+  \ge-\norm{\bar{g}}.
+\]
+因此最小值正是 \(-\norm{\bar{g}}=-\operatorname{dist}(0,G)\)。
+\end{proof}
+
+\begin{Remark}{最速下降方向的几何解释}{}
+取 \(G=\partial_C f(x)\)。若 \(0\notin\partial_C f(x)\)，令
+\[
+  \bar{g}=\argmin_{g\in\partial_C f(x)}\norm{g},
+  \qquad
+  d=-\frac{\bar{g}}{\norm{\bar{g}}}.
+\]
+则
+\[
+  f^\circ(x;d)=-\operatorname{dist}(0,\partial_C f(x))<0.
+\]
+因此不是任意 Clarke 次梯度的负方向都合适，真正的 Clarke 最速下降方向来自
+\(\partial_C f(x)\) 中离原点最近的点。
+\end{Remark}
+
+\subsection{梯度采样近似}
+
+精确计算 \(\partial_C f(x)\) 通常不可行。若 \(f\) 局部 Lipschitz 连续，记
+\(\mathcal{D}_f\) 为 \(f\) 可微点集合，上一讲的梯度极限刻画说明
+\[
+  \partial_C f(x)
+  =
+  \bigcap_{\epsilon>0}G_\epsilon(x),
+\]
+其中
+\[
+  G_\epsilon(x)
+  =
+  \overline{\operatorname{conv}}
+  \left\{
+    \nabla f(y): y\in (x+\epsilon\mathbb{B})\cap\mathcal{D}_f
+  \right\},
+  \qquad
+  \mathbb{B}=\{u:\norm{u}\le1\}.
+\]
+当 \(\epsilon>0\) 较小时，\(G_\epsilon(x)\) 是 \(\partial_C f(x)\) 的外近似。梯度采样法进一步用有限采样集合
+\[
+  G_{\epsilon,m}(x)
+  =
+  \operatorname{conv}
+  \{\nabla f(y_0),\nabla f(y_1),\ldots,\nabla f(y_m)\}
+\]
+近似 \(G_\epsilon(x)\)，其中 \(y_0=x\)，\(y_i=x+\epsilon u_i\)，而 \(u_i\) 从单位球中随机采样。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \draw[gray!50] (0,0) circle (1.35);
+  \fill (0,0) circle (1.4pt) node[below left] {\(x\)};
+  \foreach \p in {(0.8,0.75),(-0.75,0.45),(0.25,-1.0),(-0.95,-0.55),(1.1,-0.2)} {
+    \fill[blue!70!black] \p circle (1.2pt);
+  }
+  \node at (0,-1.65) {\(x+\epsilon\mathbb{B}\)};
+  \begin{scope}[xshift=5.0cm]
+    \draw[->] (-1.6,0) -- (1.8,0) node[right] {\(g_1\)};
+    \draw[->] (0,-1.4) -- (0,1.6) node[above] {\(g_2\)};
+    \coordinate (A) at (-0.95,0.15);
+    \coordinate (B) at (0.25,1.05);
+    \coordinate (C) at (1.15,0.2);
+    \coordinate (D) at (0.55,-0.85);
+    \fill[green!12] (A)--(B)--(C)--(D)--cycle;
+    \draw[thick, green!45!black] (A)--(B)--(C)--(D)--cycle;
+    \foreach \P in {A,B,C,D} \fill[green!45!black] (\P) circle (1.2pt);
+    \fill[red!70!black] (0.12,0.02) circle (1.3pt) node[below right] {\(g_k\)};
+    \draw[->, red!70!black, thick] (0.12,0.02) -- (-0.65,-0.12)
+      node[left] {\(d_k\)};
+  \end{scope}
+\end{tikzpicture}
+\caption{梯度采样的两层几何：在 \(x+\epsilon\mathbb{B}\) 中采样可微点，在梯度空间取采样梯度凸包 \(G_{\epsilon,m}(x)\)，再用离原点最近的点构造方向。示意图根据 Burke--Lewis--Overton 梯度采样框架绘制 \cite{burke_lewis_overton_2005}。}
+\label{fig:gradient-sampling-geometry}
+\end{figure}
+
+\begin{AlgorithmBox}{在 \(x_k\) 处计算采样下降方向}{}
+给定采样半径 \(\epsilon_k>0\) 和采样数 \(m\)。独立均匀采样
+\[
+  u_{k1},\ldots,u_{km}\in\mathbb{B},
+\]
+并令
+\[
+  x_{k0}=x_k,\qquad
+  x_{kj}=x_k+\epsilon_ku_{kj},\quad j=1,\ldots,m.
+\]
+假设所需点处梯度存在，构造
+\[
+  G_k=
+  \operatorname{conv}
+  \{\nabla f(x_{k0}),\nabla f(x_{k1}),\ldots,\nabla f(x_{km})\}.
+\]
+求解小型二次规划
+\[
+  g_k=\argmin_{g\in G_k}\norm{g}^2.
+\]
+若 \(g_k\ne0\)，取
+\[
+  d_k=-\frac{g_k}{\norm{g_k}}.
+\]
+由紧凸集距离与支撑函数公式，\(d_k\) 是集合 \(G_k\) 给出的近似最速下降方向。
+\end{AlgorithmBox}
+
+\begin{Remark}{二次子问题的具体形式}{}
+若记采样梯度为 \(q_j=\nabla f(x_{kj})\)，则 \(g\in G_k\) 可写成
+\[
+  g=\sum_{j=0}^m\lambda_jq_j,
+  \qquad
+  \lambda_j\ge0,\qquad
+  \sum_{j=0}^m\lambda_j=1.
+\]
+因此 \(g_k\) 来自单纯形上的二次规划
+\[
+  \min_\lambda
+  \left\|
+    \sum_{j=0}^m\lambda_jq_j
+  \right\|^2
+  \quad
+  \text{s.t.}\quad
+  \lambda\ge0,\quad \mathbf{1}^\top\lambda=1.
+\]
+采样数 \(m\ge n+1\) 是梯度采样文献中的常用选择；它使随机凸包有足够机会捕捉局部梯度集合的几何形状。
+\end{Remark}
+
+\subsection{梯度采样算法}
+
+\begin{AlgorithmBox}{\(\R^n\) 上的梯度采样算法}{}
+输入：初始点 \(x_0\in\mathcal{L}\cap\mathcal{D}_f\)，其中
+\[
+  \mathcal{L}=\{x:f(x)\le f(x_0)\}
+\]
+为紧集；参数
+\[
+  \gamma\in(0,1),\quad c_1\in(0,1),\quad
+  \epsilon_0>0,\quad \nu_0\ge0,\quad
+  \mu\in(0,1],\quad \theta\in(0,1],
+\]
+采样数 \(m\ge n+1\)，以及停止容差 \(\operatorname{tol}_\epsilon,\operatorname{tol}_g\)。令 \(k=0\)。
+
+\begin{enumerate}
+  \item 采样并构造
+  \[
+    G_k=
+    \operatorname{conv}
+    \{\nabla f(x_{k0}),\nabla f(x_{k1}),\ldots,\nabla f(x_{km})\},
+  \]
+  其中 \(x_{k0}=x_k\)、\(x_{kj}=x_k+\epsilon_ku_{kj}\)。
+  \item 求
+  \[
+    g_k\in\argmin_{g\in G_k}\norm{g}^2.
+  \]
+  若
+  \[
+    \epsilon_k\le\operatorname{tol}_\epsilon,
+    \qquad
+    \norm{g_k}\le\operatorname{tol}_g,
+  \]
+  则停止。若 \(\norm{g_k}\le\nu_k\)，令
+  \[
+    t_k=0,\qquad
+    \nu_{k+1}=\max\{\theta\nu_k,\operatorname{tol}_g\},\qquad
+    \epsilon_{k+1}=\max\{\mu\epsilon_k,\operatorname{tol}_\epsilon\},
+  \]
+  并转到第 4 步。否则令
+  \[
+    d_k=-\frac{g_k}{\norm{g_k}},\qquad
+    \nu_{k+1}=\nu_k,\qquad
+    \epsilon_{k+1}=\epsilon_k.
+  \]
+  \item 用 Armijo 回溯线搜索选取
+  \[
+    t_k=\max\{\gamma^s:s=0,1,2,\ldots,\
+    f(x_k+\gamma^sd_k)\le f(x_k)-c_1\gamma^s\norm{g_k}\}.
+  \]
+  \item 若 \(x_k+t_kd_k\in\mathcal{D}_f\)，令
+  \[
+    x_{k+1}=x_k+t_kd_k.
+  \]
+  若 \(x_k+t_kd_k\notin\mathcal{D}_f\)，取任一点
+  \(\hat{x}_k\in x_k+\epsilon_k\mathbb{B}\)，使得
+  \[
+    \hat{x}_k+t_kd_k\in\mathcal{D}_f,
+    \qquad
+    f(\hat{x}_k+t_kd_k)\le f(x_k)-c_1t_k\norm{g_k},
+  \]
+  并令
+  \[
+    x_{k+1}=\hat{x}_k+t_kd_k.
+  \]
+  最后令 \(k\leftarrow k+1\)，回到第 1 步。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{线搜索为什么会终止}{}
+当 \(\norm{g_k}>\nu_k\) 时，采样集合给出一个严格的近似下降方向。Burke--Lewis--Overton
+的分析表明，在局部 Lipschitz 和随机采样框架下，除零测度异常事件外，该方向满足足够下降性质；因此
+Armijo 回溯会在有限次试探后接受某个 \(\gamma^s\)。若采样最小范数已经很小，算法不强行下降，而是缩小
+\(\epsilon_k\) 和 \(\nu_k\)，把精度要求转向更局部的 Clarke 驻点检测。
+\end{Remark}
+
+\begin{Theorem}{固定采样半径下的 GS 收敛结论}{}
+设 \(\{x_k\}\) 是梯度采样算法生成的序列，并取固定采样半径，即
+\[
+  \epsilon_0=\epsilon,\qquad \nu_0=0,\qquad \mu=1.
+\]
+则以概率 \(1\)，或者算法在某次迭代 \(k_0\) 有限终止且 \(\norm{g_{k_0}}=0\)，或者存在子序列
+\(\{k_j\}\)，使得
+\[
+  g_{k_j}\to0,
+\]
+并且该子序列 \(\{x_{k_j}\}\) 的每个极限点 \(x_\ast\) 都满足固定半径意义下的近似驻点条件
+\[
+  0\in G_\epsilon(x_\ast).
+\]
+这里 \(G_\epsilon(x)\) 是上一小节定义的 Goldstein--Clarke 型外近似集合。只有当算法进一步让
+\(\epsilon\downarrow0\)，并能沿同一收敛过程保持 \(\operatorname{dist}(0,G_{\epsilon}(x))\to0\)
+时，才可推出精确 Clarke 驻点条件 \(0\in\partial_C f(x_\ast)\)。
+\end{Theorem}
+
+\begin{proof}[证明思路]
+完整证明见 Burke--Lewis--Overton \cite[Thm.~3.4]{burke_lewis_overton_2005}。核心链条如下。
+首先，采样梯度凸包 \(G_k\) 以概率 \(1\) 捕捉 \(x_k\) 邻域内足够多的可微斜率信息。若
+\(\norm{g_k}\) 不趋近于零，则紧凸集距离公式给出的方向 \(d_k=-g_k/\norm{g_k}\) 保持统一的近似下降量，
+Armijo 线搜索会产生函数值的严格下降。由于所有迭代点留在紧水平集 \(\mathcal{L}\) 中，函数值下降总量有限，
+所以不可能无限次保持同样的下降幅度。于是存在子序列使 \(\norm{g_{k_j}}\to0\)。
+
+其次，沿收敛子列 \(x_{k_j}\to x_\ast\)，固定半径下的采样凸包极限仍落在
+\(G_\epsilon(x_\ast)\) 中，因此 \(g_{k_j}\to0\) 给出
+\[
+  0\in G_\epsilon(x_\ast).
+\]
+注意这里不能把固定 \(\epsilon\) 的结论直接替换成精确 Clarke 驻点。上一讲的关系是
+\[
+  \partial_C f(x_\ast)
+  =
+  \bigcap_{\epsilon>0}G_\epsilon(x_\ast)
+\]
+而不是 \(\partial_C f(x_\ast)=G_\epsilon(x_\ast)\)。因此固定采样半径只能给出
+\(\epsilon\)-近似驻性；精确驻性需要 \(\epsilon\) 在算法中趋于零。概率 \(1\) 的表述来自随机采样点避开不可微集合并充分覆盖局部梯度极限集合的事实。
+\end{proof}
+
+\subsection{算法扩展}
+
+梯度采样法的主要计算瓶颈是每次迭代都要求解采样梯度凸包上的二次规划。PPT 列出的后续方向可以概括为三类。
+
+\begin{itemize}
+  \item 减少二次子问题求解次数：Mahdavi-Amiri--Yousefpour 的算法尝试降低频繁求解采样 QP 的代价
+  \cite{mahdavi_amiri_yousefpour_2012}。
+  \item 非光滑 quasi-Newton：Lewis--Overton 研究了直接把 BFGS/L-BFGS 思想用于非光滑优化的实践有效性
+  \cite{lewis_overton_2013}。
+  \item 次梯度型 quasi-Newton：Yousefpour 将最速下降和 BFGS 思想结合，用于非凸非光滑问题
+  \cite{yousefpour_2016}。
+\end{itemize}
+
+\begin{Remark}{本讲复习重点}{}
+复习非光滑算法时应区分凸次梯度法和非凸梯度采样法：
+\begin{itemize}
+  \item 次梯度法通常不是下降法，关键在步长序列和最好函数值估计；
+  \item 固定步长给出误差邻域，递减步长需要 \(\sum\alpha_k=\infty\)、\(\sum\alpha_k^2<\infty\)；
+  \item 凸 Lipschitz 情形的典型最坏阶为 \(O(1/\sqrt{k})\)；
+  \item Clarke 最速下降方向由 \(\partial_C f(x)\) 的最小范数点给出；
+  \item 梯度采样法用 \(G_{\epsilon,m}(x)\) 近似 \(G_\epsilon(x)\)，通过小 QP 构造近似下降方向。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+次梯度法适合凸 Lipschitz 问题，理论简单但通常不下降，最优阶为 \(O(1/\sqrt{k})\)。梯度采样法面向非凸局部
+Lipschitz 问题，它用附近可微点的梯度凸包近似 Clarke 次微分，再通过最小范数点构造近似最速下降方向。
+这两类方法分别体现了非光滑优化中的两种基本思路：接受非单调并用步长序列控制误差，或者显式近似广义梯度集合来恢复下降方向。
+\end{Remark}

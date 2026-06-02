@@ -1,0 +1,1044 @@
+\section[Lecture 8: 非线性规划算法]{Lecture 8: 非线性规划算法}
+
+\begin{Remark}{来源与参考文献}{}
+本讲以 PPT \texttt{2026\_03\_4\_Slides\_Grad\_NumOpt} 为主线，讨论一般非线性规划
+（nonlinear programming, NLP）的几类核心算法：罚函数、增广拉格朗日、ADMM、SQP
+和内点法。二次罚函数、精确罚函数和增广拉格朗日法主要参考 NW06 Chapter 17
+\cite{nocedal_wright_2006}；SQP、merit function 和 Maratos effect 主要参考 NW06
+Chapter 18；非线性内点法主要参考 NW06 Chapter 19。ADMM 的凸情形收敛背景参考 Beck
+\cite[Ch.~15]{beck_2017}，线性收敛结果可参考 Deng--Yin \cite{deng_yin_2016}。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_03\_4} 的主要内容：非线性规划模型、二次罚函数、精确罚函数、
+罚函数与乘子的关系、增广 Lagrangian 方法、ADMM 形式和收敛背景、SQP 子问题、merit function、
+Maratos effect、二阶校正思想、非线性内点法、barrier KKT 方程、中心化 Newton 系统、
+正则化、fraction-to-the-boundary 步长、barrier merit function 和 line-search 内点法警示例子。
+\end{Remark}
+
+\subsection{非线性规划模型}
+
+本讲考虑一般非线性规划
+\[
+\begin{array}{ll}
+  \min_{x\in\R^n} & f(x)\\
+  \text{s.t.} & c_i(x)=0,\qquad i\in\mathcal{E},\\
+              & c_i(x)\ge0,\qquad i\in\mathcal{I},
+\end{array}
+\]
+其中 \(f\) 和 \(c_i\) 在需要处足够光滑。记
+\[
+  c_{\mathcal{E}}(x)=\{c_i(x)\}_{i\in\mathcal{E}},
+  \qquad
+  c_{\mathcal{I}}(x)=\{c_i(x)\}_{i\in\mathcal{I}}.
+\]
+约束 Jacobian 记为
+\[
+  A_{\mathcal{E}}(x)
+  =
+  \{\nabla c_i(x)^\top\}_{i\in\mathcal{E}},
+  \qquad
+  A_{\mathcal{I}}(x)
+  =
+  \{\nabla c_i(x)^\top\}_{i\in\mathcal{I}}.
+\]
+
+与前几讲相比，这里困难的来源有三类：可行集由非线性函数定义；一阶线性化只近似原约束；Hessian
+\(\nabla_{xx}^2\mathcal{L}\) 可能不定或病态。因此算法通常需要某种全局化机制，例如 merit
+function、信赖域、filter 或 barrier 参数控制。
+
+\subsection{罚函数方法}
+
+\begin{Definition}{二次罚函数}{}
+对 NLP 定义
+\[
+  [y]^-=\max(-y,0).
+\]
+二次罚函数（quadratic penalty function）为
+\[
+  Q(x;\mu)
+  =
+  f(x)
+  +
+  \frac{\mu}{2}\sum_{i\in\mathcal{E}}c_i(x)^2
+  +
+  \frac{\mu}{2}\sum_{i\in\mathcal{I}}\bigl([c_i(x)]^-\bigr)^2,
+\]
+其中 \(\mu>0\) 是罚参数。PPT 后续理论主要讨论等式约束情形
+\[
+  Q(x;\mu)=f(x)+\frac{\mu}{2}\norm{c(x)}^2.
+\]
+\end{Definition}
+
+\begin{Theorem}{二次罚函数精确子问题的极限点}{}
+设每个 \(x_k\) 是 \(Q(x;\mu_k)\) 的精确全局极小点，且
+\(\mu_k\uparrow\infty\)。则序列 \(\{x_k\}\) 的每个极限点 \(x^\ast\) 都是原问题的全局解。
+\end{Theorem}
+
+\begin{proof}[补充证明]
+PPT 的结论默认原问题可行且目标、约束连续。任取原问题可行点 \(\bar{x}\)。由于 \(x_k\)
+是 \(Q(\cdot;\mu_k)\) 的全局极小点，
+\[
+  f(x_k)+\frac{\mu_k}{2}\norm{c(x_k)}^2
+  =
+  Q(x_k;\mu_k)
+  \le
+  Q(\bar{x};\mu_k)
+  =
+  f(\bar{x}).
+\]
+因此 \(f(x_k)\le f(\bar{x})\)，且
+\[
+  \frac{\mu_k}{2}\norm{c(x_k)}^2\le f(\bar{x})-f(x_k).
+\]
+沿任一收敛子列 \(x_k\to x^\ast\)，右端有界而 \(\mu_k\to\infty\)，故
+\(\norm{c(x_k)}\to0\)，从而 \(c(x^\ast)=0\)。再由
+\[
+  f(x_k)\le Q(x_k;\mu_k)\le f(\bar{x})
+\]
+取极限得 \(f(x^\ast)\le f(\bar{x})\)。由于 \(\bar{x}\) 是任意可行点，
+\(x^\ast\) 是全局解。
+\end{proof}
+
+\begin{Theorem}{二次罚函数近似子问题的极限点}{}
+设等式约束二次罚函数子问题被近似求解为
+\[
+  \norm{\nabla_x Q(x_k;\mu_k)}\le\tau_k,\qquad
+  \tau_k\to0,\qquad \mu_k\uparrow\infty,
+\]
+则若 \(\{x_k\}\) 的极限点 \(x^\ast\) 不可行，\(x^\ast\) 是
+\(\norm{c(x)}^2\) 的驻点；若 \(x^\ast\) 可行且
+\(\nabla c_i(x^\ast)\) 线性无关，则 \(x^\ast\) 是 KKT 点。此外，对任意满足
+\(\lim_{k\in\mathcal{K}}x_k=x^\ast\) 的无限指标子列 \(\mathcal{K}\)，有
+\[
+  \lim_{k\in\mathcal{K}}-\mu_k c_i(x_k)=\lambda_i^\ast,\qquad i\in\mathcal{E},
+\]
+其中 \(\lambda^\ast\) 是满足 KKT 条件的乘子。
+\end{Theorem}
+
+\begin{proof}[证明思路]
+记等式约束 Jacobian 为 \(A(x)\)，并令
+\[
+  \lambda_k=-\mu_k c(x_k).
+\]
+近似一阶条件等价于
+\[
+  \nabla f(x_k)-A(x_k)^\top\lambda_k=o(1).
+\]
+若 \(x^\ast\) 不可行，将
+\(\nabla_x Q(x_k;\mu_k)=\nabla f(x_k)+\mu_k A(x_k)^\top c(x_k)\)
+除以 \(\mu_k\)，利用 \(\tau_k/\mu_k\to0\)，得
+\[
+  A(x^\ast)^\top c(x^\ast)=0.
+\]
+这正是 \(\frac12\norm{c(x)}^2\) 的一阶驻点条件。
+
+若 \(x^\ast\) 可行且 \(A(x^\ast)\) 满行秩，则 \(A(x_k)\) 在 \(x^\ast\) 附近保持满行秩。
+由
+\[
+  A(x_k)A(x_k)^\top\lambda_k
+  =
+  A(x_k)\nabla f(x_k)+o(1)
+\]
+可知 \(\{\lambda_k\}_{k\in\mathcal{K}}\) 有界；取极限并利用满行秩下乘子的唯一性，得到
+\[
+  \nabla f(x^\ast)-A(x^\ast)^\top\lambda^\ast=0,\qquad c(x^\ast)=0.
+\]
+因此 \(x^\ast\) 满足 KKT 条件，且整条子列上
+\(-\mu_kc_i(x_k)\to\lambda_i^\ast\)。完整局部有界性论证见
+NW06 Theorem 17.2 \cite{nocedal_wright_2006}。
+\end{proof}
+
+\begin{Remark}{精确求解假设过强}{}
+精确子问题的极限点结论说明了罚参数趋于无穷时的理想行为，但它依赖每个子问题的全局最小化。
+近似子问题结论更贴近计算实际：近似极小点可能收敛到不可行点，此时只能保证它是约束违反度
+\(\norm{c(x)}^2\) 的驻点。
+\end{Remark}
+
+二次罚函数的主要数值问题是病态。等式约束下
+\[
+  \nabla_{xx}^2Q(x;\mu)
+  =
+  \nabla^2 f(x)
+  +
+  \sum_i \mu c_i(x)\nabla^2c_i(x)
+  +
+  \mu A(x)^\top A(x),
+\]
+其中
+\[
+  A(x)^\top=[\nabla c_i(x)]_{i\in\mathcal{E}}.
+\]
+当 \(\mu\) 很大时，\(\mu A(x)^\top A(x)\) 在法空间方向上产生大特征值，而在切空间方向上可能没有相应曲率，从而导致 Newton 系统严重病态。
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/textbooks/nw06-fig-17-1-quadratic-penalty-mu1.jpg}\\[-0.2em]
+{\small \(\mu=1\)}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/textbooks/nw06-fig-17-2-quadratic-penalty-mu10.jpg}\\[-0.2em]
+{\small \(\mu=10\)}
+\end{minipage}
+\caption{二次罚函数等高线随罚参数增大的变化：较大的 \(\mu\) 会更强地惩罚约束违反度，但也会使等高线在法向方向变得更陡，从而加重病态。图源：NW06 Figures 17.1--17.2 \cite{nocedal_wright_2006}，由本地教材转写稿配图整理。}
+\label{fig:nw06-quadratic-penalty-contours}
+\end{figure}
+
+\begin{Definition}{\(\ell_1\) 精确罚函数}{}
+等式约束情形的 \(\ell_1\) 罚函数为
+\[
+  \phi_1(x;\mu)=f(x)+\mu\norm{c(x)}_1.
+\]
+一般不等式也可写成
+\[
+  \phi_1(x;\mu)
+  =
+  f(x)
+  +
+  \mu\sum_{i\in\mathcal{E}}|c_i(x)|
+  +
+  \mu\sum_{i\in\mathcal{I}}[c_i(x)]^-.
+\]
+它在约束边界处通常不可微，但具有“精确性”：在合适的 \(\mu\) 下，约束问题的局部解也是罚函数的局部解。
+\end{Definition}
+
+\begin{Theorem}{\(\ell_1\) 罚函数的精确性}{}
+若 \(x^\ast\) 是 NLP 的严格局部极小点，并且 KKT 条件在 \(x^\ast\) 处成立，乘子为
+\(\lambda_i^\ast\)，\(i\in\mathcal{E}\cup\mathcal{I}\)。则当
+\[
+  \mu>\norm{\lambda^\ast}_\infty
+  =
+  \max_{i\in\mathcal{E}\cup\mathcal{I}}|\lambda_i^\ast|
+\]
+时，\(x^\ast\) 是 \(\phi_1(x;\mu)\) 的局部极小点。
+\end{Theorem}
+
+\begin{proof}[证明思路]
+该结论是 NW06 精确罚函数定理的局部形式。证明的关键是 KKT 乘子给出的罚参数阈值。设
+\[
+  \theta(x)=
+  \sum_{i\in\mathcal{E}}|c_i(x)|
+  +
+  \sum_{i\in\mathcal{I}}[c_i(x)]^- .
+\]
+在 \(x^\ast\) 附近，由 KKT 条件
+\[
+  \nabla f(x^\ast)
+  =
+  \sum_{i\in\mathcal{E}\cup\mathcal{I}}\lambda_i^\ast\nabla c_i(x^\ast),
+  \qquad
+  \lambda_i^\ast\ge0\ (i\in\mathcal{I})
+\]
+和 \(\mu>\norm{\lambda^\ast}_\infty\)，任一方向 \(d\) 的方向导数满足
+\[
+  D\phi_1(x^\ast;\mu)[d]
+  =
+  \nabla f(x^\ast)^\top d+\mu D\theta(x^\ast)[d]\ge0.
+\]
+直观上，\(\ell_1\) 罚项对违反每个约束的惩罚斜率严格大于该约束在 KKT 乘子中能带来的目标下降。
+再结合 \(x^\ast\) 是原约束问题的严格局部极小点，以及 KKT 点附近的局部误差界
+\[
+  \operatorname{dist}(x,\mathcal{F})\le C\theta(x)
+\]
+（在 NW06 的精确罚函数证明中由相应正则性工具给出），可知充分靠近 \(x^\ast\) 时
+\(\phi_1(x;\mu)\ge\phi_1(x^\ast;\mu)=f(x^\ast)\)。因此 \(x^\ast\) 是
+\(\phi_1\) 的局部极小点。完整误差界论证见 NW06 Chapter 17
+\cite{nocedal_wright_2006}。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/textbooks/nw06-fig-17-4-l1-exact-penalty.jpg}
+\caption{精确 \(\ell_1\) 罚函数的等高线示例：罚项的绝对值形式会在约束边界附近产生尖角，因此该函数通常不可微；但当罚参数超过相应 KKT 乘子阈值时，它可以保持原约束局部解的局部极小性。图中数值例子用于说明几何直观，不替代上面的局部定理假设。图源：NW06 Figure 17.4 \cite{nocedal_wright_2006}，由本地教材转写稿配图整理。}
+\label{fig:nw06-l1-exact-penalty}
+\end{figure}
+
+\begin{Remark}{Merit function 的角色}{}
+不可微罚函数不一定直接作为主算法的目标函数来最小化；它也常被用作 merit function，判断由 SQP
+或内点法生成的步是否值得接受。它把目标下降与约束违反度放在同一个标量函数中，但罚参数过大时会导致算法过分追求可行性，过小时又可能远离约束。
+\end{Remark}
+
+\subsection{增广拉格朗日法与 ADMM}
+
+先考虑等式约束问题
+\[
+  \min_x f(x)\qquad \text{s.t.}\qquad c_i(x)=0,\quad i\in\mathcal{E}.
+\]
+取 Lagrange 函数
+\[
+  \mathcal{L}(x,\lambda)
+  =
+  f(x)-\sum_{i\in\mathcal{E}}\lambda_i c_i(x).
+\]
+
+\begin{Definition}{增广 Lagrangian}{}
+增广 Lagrangian（augmented Lagrangian）定义为
+\[
+  \mathcal{L}_A(x,\lambda;\mu)
+  =
+  f(x)
+  -
+  \sum_{i\in\mathcal{E}}\lambda_i c_i(x)
+  +
+  \frac{\mu}{2}\sum_{i\in\mathcal{E}}c_i(x)^2.
+\]
+其 \(x\)-梯度为
+\[
+  \nabla_x\mathcal{L}_A(x,\lambda;\mu)
+  =
+  \nabla f(x)
+  -
+  \sum_{i\in\mathcal{E}}
+  \bigl(\lambda_i-\mu c_i(x)\bigr)\nabla c_i(x).
+\]
+\end{Definition}
+
+若 \(x_k\) 近似最小化 \(\mathcal{L}_A(x,\lambda^k;\mu_k)\)，则
+\[
+  \lambda_i^\ast\approx \lambda_i^k-\mu_k c_i(x_k).
+\]
+于是自然得到乘子更新
+\[
+  \lambda_i^{k+1}=\lambda_i^k-\mu_k c_i(x_k),
+  \qquad i\in\mathcal{E}.
+\]
+这比纯二次罚函数更稳定：若 \(\lambda^k\) 已经接近 \(\lambda^\ast\)，则不需要把 \(\mu_k\) 推得极大也能得到较好的可行性。
+
+\begin{Theorem}{精确乘子下的增广 Lagrangian 局部极小性}{}
+设 \(x^\ast\) 是等式约束 NLP 的局部解，在 \(x^\ast\) 处 LICQ 成立，且相对于乘子
+\(\lambda^\ast\) 满足二阶充分条件。则存在阈值 \(\bar{\mu}\)，使得对所有
+\(\mu\ge\bar{\mu}\)，\(x^\ast\) 是
+\[
+  \mathcal{L}_A(x,\lambda^\ast;\mu)
+\]
+的严格局部极小点。
+\end{Theorem}
+
+\begin{proof}[补充证明]
+在 \(x^\ast\) 处，KKT 条件和可行性给出
+\[
+  \nabla_x\mathcal{L}_A(x^\ast,\lambda^\ast;\mu)
+  =
+  \nabla_x\mathcal{L}(x^\ast,\lambda^\ast)=0.
+\]
+而
+\[
+  \nabla_{xx}^2\mathcal{L}_A(x^\ast,\lambda^\ast;\mu)
+  =
+  \nabla_{xx}^2\mathcal{L}(x^\ast,\lambda^\ast)
+  +
+  \mu A(x^\ast)^\top A(x^\ast).
+\]
+二阶充分条件保证 Hessian 在切空间 \(A(x^\ast)d=0\) 上正定；\(\mu A^\top A\)
+在法空间方向上提供正曲率。由于 LICQ 给出切空间与法空间的稳定直和分解，任意
+\(d\) 可分解为 \(d=d_T+d_N\)，其中 \(A(x^\ast)d_T=0\)，且
+\(\norm{A(x^\ast)d_N}\) 控制 \(\norm{d_N}\)。取足够大的 \(\mu\) 后，
+\[
+  d^\top\nabla_{xx}^2\mathcal{L}_A(x^\ast,\lambda^\ast;\mu)d>0
+  \qquad(d\ne0).
+\]
+因此 \(x^\ast\) 是无约束函数 \(\mathcal{L}_A(\cdot,\lambda^\ast;\mu)\) 的严格局部极小点。
+\end{proof}
+
+\begin{Theorem}{乘子近似下的增广 Lagrangian 局部性质}{}
+设 \(x^\ast\) 是等式约束 NLP 的局部解，在 \(x^\ast\) 处 LICQ 成立，且相对于
+\(\lambda^\ast\) 满足二阶充分条件。令 \(\bar{\mu}\) 按精确乘子下的局部极小性结论选取。则存在正常数
+\(\delta,\epsilon,M\)，使得以下结论成立：
+\begin{enumerate}
+  \item 对所有满足
+  \[
+    \norm{\lambda^k-\lambda^\ast}\le\mu_k\delta,\qquad
+    \mu_k\ge\bar{\mu}
+  \]
+  的 \(\lambda^k,\mu_k\)，局部问题
+  \[
+    \min_x\ \mathcal{L}_A(x,\lambda^k;\mu_k),
+    \qquad
+    \text{s.t.}\quad \norm{x-x^\ast}\le\epsilon
+  \]
+  有唯一解 \(x_k\)，并且
+  \[
+    \norm{x_k-x^\ast}
+    \le
+    M\frac{\norm{\lambda^k-\lambda^\ast}}{\mu_k}.
+  \]
+  \item 若乘子按 PPT 规则
+  \[
+    \lambda^{k+1}=\lambda^k-\mu_k c(x_k)
+  \]
+  更新，则
+  \[
+    \norm{\lambda^{k+1}-\lambda^\ast}
+    \le
+    M\frac{\norm{\lambda^k-\lambda^\ast}}{\mu_k}.
+  \]
+  \item 在同样条件下，
+  \(\nabla_{xx}^2\mathcal{L}_A(x_k,\lambda^k;\mu_k)\) 正定，且
+  \(\nabla c_i(x_k)\)，\(i\in\mathcal{E}\)，线性无关。
+\end{enumerate}
+\end{Theorem}
+
+\begin{proof}[证明思路]
+这是 NW06 Theorem 17.6 的局部稳定性结论。核心是把
+\[
+  \nabla_x\mathcal{L}_A(x,\lambda;\mu)=0
+\]
+看成关于 \(x\) 的参数方程。精确乘子下的局部极小性结论给出在 \((x^\ast,\lambda^\ast)\) 附近，
+\(\mathcal{L}_A\) 对 \(x\) 的 Hessian 在足够大 \(\mu\) 下保持正定，因此由隐函数定理，
+对靠近 \(\lambda^\ast\) 的 \(\lambda^k\) 存在唯一局部驻点 \(x_k\)，且该驻点是严格局部极小点。
+对驻点方程在 \((x^\ast,\lambda^\ast)\) 处线性化，可得
+\[
+  x_k-x^\ast=O\!\left(\frac{\norm{\lambda^k-\lambda^\ast}}{\mu_k}\right),
+\]
+这给出第一条估计。再把 \(c(x_k)\) 在 \(x^\ast\) 处 Taylor 展开并代入
+\(\lambda^{k+1}=\lambda^k-\mu_kc(x_k)\)，一阶项相互抵消，得到第二条乘子误差估计。
+第三条由 Hessian 正定性与 LICQ 在邻域内的开性得到。完整常数选择和邻域缩小论证见
+NW06 Theorem 17.6 \cite{nocedal_wright_2006}。
+\end{proof}
+
+\begin{AlgorithmBox}{等式约束增广 Lagrangian 框架}{}
+给定 \(x_0^s,\lambda^0,\mu_0>0\)。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 从 \(x_k^s\) 出发近似求解
+  \[
+    x_k\approx \argmin_x \mathcal{L}_A(x,\lambda^k;\mu_k),
+    \qquad
+    \norm{\nabla_x\mathcal{L}_A(x_k,\lambda^k;\mu_k)}\le\tau_k.
+  \]
+  \item 若 KKT 残差和约束违反度满足停止准则，则停止。
+  \item 更新
+  \[
+    \lambda_i^{k+1}=\lambda_i^k-\mu_k c_i(x_k).
+  \]
+  \item 若可行性下降不足，增大 \(\mu_k\)；否则可保持 \(\mu_k\) 不变。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Example}{ADMM 来自增广 Lagrangian 的交替近似}{}
+考虑可分结构
+\[
+  \min_{x,z}\ f_1(x)+f_2(z)
+  \qquad
+  \text{s.t.}\qquad
+  Ax+Bz=c.
+\]
+采用与 PPT 一致的乘子符号，增广 Lagrangian 为
+\[
+  \mathcal{L}_A(x,z;s)
+  =
+  f_1(x)+f_2(z)
+  +
+  s^\top(Ax+Bz-c)
+  +
+  \frac{\mu}{2}\norm{Ax+Bz-c}^2.
+\]
+精确最小化 \((x,z)\) 可能与原问题一样困难。ADMM 用一次交替最小化代替完整子问题：
+\[
+\begin{aligned}
+  x^{k+1}
+  &=
+  \argmin_x
+  \left\{
+  f_1(x)+(s^k)^\top(Ax+Bz^k-c)
+  +
+  \frac{\mu}{2}\norm{Ax+Bz^k-c}^2
+  \right\},\\
+  z^{k+1}
+  &=
+  \argmin_z
+  \left\{
+  f_2(z)+(s^k)^\top(Ax^{k+1}+Bz-c)
+  +
+  \frac{\mu}{2}\norm{Ax^{k+1}+Bz-c}^2
+  \right\},\\
+  s^{k+1}
+  &=
+  s^k+\mu(Ax^{k+1}+Bz^{k+1}-c).
+\end{aligned}
+\]
+凸情形下 ADMM 通常可得到 \(O(1/k)\) 型收敛率；在额外强凸或误差界条件下可得到线性收敛。
+\end{Example}
+
+\begin{AlgorithmBox}{ADMM 交替更新格式}{}
+输入 \(z^0\in\R^{n_2}\)、\(s^0\in\R^m\)、\(\mu>0\)。对
+\(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 更新
+  \[
+    x^{k+1}
+    =
+    \argmin_x
+    \left[
+      f_1(x)+(s^k)^\top(Ax+Bz^k-c)
+      +\frac{\mu}{2}\norm{Ax+Bz^k-c}^2
+    \right].
+  \]
+  \item 更新
+  \[
+    z^{k+1}
+    =
+    \argmin_z
+    \left[
+      f_2(z)+(s^k)^\top(Ax^{k+1}+Bz-c)
+      +\frac{\mu}{2}\norm{Ax^{k+1}+Bz-c}^2
+    \right].
+  \]
+  \item 更新乘子
+  \[
+    s^{k+1}=s^k+\mu(Ax^{k+1}+Bz^{k+1}-c).
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\subsection{序列二次规划}
+
+SQP（sequential quadratic programming）在每个迭代点用一个 QP 近似原 NLP。先看等式约束。定义
+\[
+  \mathcal{L}(x,\lambda)
+  =
+  f(x)-\lambda^\top c(x),
+  \qquad
+  A(x)^\top=[\nabla c_1(x),\ldots,\nabla c_m(x)].
+\]
+
+\begin{Remark}{SQP 局部模型假设}{}
+在等式约束局部模型中，PPT 采用如下假设：
+\begin{enumerate}
+  \item 约束 Jacobian \(A(x)\) 满行秩。
+  \item \(\nabla_{xx}^2\mathcal{L}(x,\lambda)\) 在等式约束切空间上正定，即对所有
+  \(d\ne0\) 且 \(A(x)d=0\)，有
+  \[
+    d^\top\nabla_{xx}^2\mathcal{L}(x,\lambda)d>0.
+  \]
+  \item \(x^\ast\) 是局部解，并满足带乘子 \(\lambda^\ast\) 的 KKT 条件
+  \[
+    \nabla_x\mathcal{L}(x^\ast,\lambda^\ast)=0.
+  \]
+\end{enumerate}
+PPT 中关于 Jacobian 秩的英文 OCR/拼写问题，这里按数学含义写作“满行秩”。
+\end{Remark}
+
+在 \((x_k,\lambda_k)\) 处，取 Lagrangian 的二阶模型和约束的一阶线性化，得到
+\[
+\begin{array}{ll}
+  \min_p &
+  f(x_k)+\nabla f(x_k)^\top p
+  +\dfrac12 p^\top\nabla_{xx}^2\mathcal{L}(x_k,\lambda_k)p\\
+  \text{s.t.} &
+  \nabla c_i(x_k)^\top p+c_i(x_k)=0,\qquad i\in\mathcal{E}.
+\end{array}
+\]
+含不等式时，进一步加入
+\[
+  \nabla c_i(x_k)^\top p+c_i(x_k)\ge0,\qquad i\in\mathcal{I}.
+\]
+这正是上一讲 QP 技术在非线性约束问题中的主要用途。
+
+\begin{AlgorithmBox}{preliminary SQP algorithm}{}
+给定 \(x_0,\lambda_0\)。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 求解 SQP 子问题得到 \(p_k\)。
+  \item 取全步
+  \[
+    x_{k+1}=x_k+p_k.
+  \]
+  \item 令 \(\lambda_{k+1}\) 为该 QP 子问题在 \(p_k\) 处的乘子。
+\end{enumerate}
+\end{AlgorithmBox}
+
+这个算法类似 Newton 法，只具备局部快速收敛潜力；全局上可能发散。实际 SQP 需要 Hessian 修正、line
+search 或 trust region、以及 merit function。
+
+\begin{Definition}{SQP 的 \(\ell_1\)-merit function}{}
+等式约束情形常用
+\[
+  \phi_1(x;\mu)=f(x)+\mu\norm{c(x)}_1.
+\]
+线搜索接受步长时使用充分下降条件
+\[
+  \phi_1(x_k+\alpha_kp_k;\mu_k)
+  \le
+  \phi_1(x_k;\mu_k)
+  +
+  c_1\alpha_kD\phi_1(x_k;\mu_k)[p_k],
+  \qquad c_1\in(0,1).
+\]
+\end{Definition}
+
+\begin{Theorem}{SQP 步对 \(\ell_1\)-merit function 的下降估计}{}
+若 \(p_k\) 是等式约束 SQP 子问题的解，\(\lambda_{k+1}\) 是该 QP 子问题在
+\(p_k\) 处的乘子，则
+\[
+  D\phi_1(x_k;\mu)[p_k]
+  =
+  \nabla f(x_k)^\top p_k-\mu\norm{c(x_k)}_1,
+\]
+并且
+\[
+  D\phi_1(x_k;\mu)[p_k]
+  \le
+  -p_k^\top\nabla_{xx}^2\mathcal{L}(x_k,\lambda_k)p_k
+  -
+  \bigl(\mu-\norm{\lambda_{k+1}}_\infty\bigr)\norm{c(x_k)}_1.
+\]
+因此当 \(\mu\) 足够大时，\(p_k\) 是 merit function 的下降方向。
+\end{Theorem}
+
+\begin{proof}[补充证明]
+由于等式约束 SQP 步满足线性化约束
+\[
+  A(x_k)p_k+c(x_k)=0,
+\]
+对非零分量 \(c_i(x_k)\)，有
+\[
+  \operatorname{sign}(c_i(x_k))\nabla c_i(x_k)^\top p_k=-|c_i(x_k)|;
+\]
+对零分量则有 \(\nabla c_i(x_k)^\top p_k=0\)。因此
+\[
+  D\norm{c(x_k)}_1[p_k]=-\norm{c(x_k)}_1.
+\]
+于是 PPT 的 \(\ell_1\) merit 方向导数为
+\[
+  D\phi_1(x_k;\mu)[p_k]
+  =
+  \nabla f(x_k)^\top p_k-\mu\norm{c(x_k)}_1,
+\]
+这正体现了线性化约束把一阶约束违反度从 \(c(x_k)\) 推到零。
+
+另一方面，QP 子问题的一阶条件为
+\[
+  \nabla f(x_k)
+  +
+  \nabla_{xx}^2\mathcal{L}(x_k,\lambda_k)p_k
+  -
+  A(x_k)^\top\lambda_{k+1}=0.
+\]
+左乘 \(p_k^\top\)，并用 \(A(x_k)p_k=-c(x_k)\)，得到
+\[
+  \nabla f(x_k)^\top p_k
+  =
+  -p_k^\top\nabla_{xx}^2\mathcal{L}(x_k,\lambda_k)p_k
+  -
+  \lambda_{k+1}^\top c(x_k).
+\]
+代回 merit 导数，
+\[
+\begin{aligned}
+  D\phi_1(x_k;\mu)[p_k]
+  &=
+  -p_k^\top\nabla_{xx}^2\mathcal{L}(x_k,\lambda_k)p_k
+  -
+  \lambda_{k+1}^\top c(x_k)
+  -
+  \mu\norm{c(x_k)}_1\\
+  &\le
+  -p_k^\top\nabla_{xx}^2\mathcal{L}(x_k,\lambda_k)p_k
+  -
+  \bigl(\mu-\norm{\lambda_{k+1}}_\infty\bigr)\norm{c(x_k)}_1,
+\end{aligned}
+\]
+其中最后一步用
+\(|\lambda_{k+1}^\top c(x_k)|\le\norm{\lambda_{k+1}}_\infty\norm{c(x_k)}_1\)。
+\end{proof}
+
+\begin{AlgorithmBox}{practical line-search SQP algorithm}{}
+给定 \(\eta\in(0,1/2)\)、\(\kappa\in(0,1)\) 和 \((x_0,\lambda_0)\)。对
+\(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 求解 SQP 子问题得到 \(p_k\)，记对应乘子为 \(\hat{\lambda}\)，并令
+  \[
+    p_\lambda=\hat{\lambda}-\lambda_k.
+  \]
+  \item 按 PPT/NW06 的规则选取足够大的 \(\mu_k\)，例如当 \(c(x_k)\ne0\) 时取
+  \[
+    \mu_k
+    \ge
+    \frac{
+      2\nabla f(x_k)^\top p_k
+      +
+      p_k^\top\nabla_{xx}^2\mathcal{L}(x_k,\lambda_k)p_k
+    }{\norm{c(x_k)}_1},
+  \]
+  并至少保证 \(\mu_k>\norm{\hat{\lambda}}_\infty\) 以获得 SQP 步对 \(\ell_1\)-merit function 的下降性。
+  \item 从 \(\alpha_k=1\) 开始回溯，直到
+  \[
+  \phi_1(x_k+\alpha_kp_k;\mu_k)
+  \le
+  \phi_1(x_k;\mu_k)
+  +
+  \eta\alpha_kD\phi_1(x_k;\mu_k)[p_k].
+  \]
+  \item 更新
+  \[
+    x_{k+1}=x_k+\alpha_kp_k,\qquad
+    \lambda_{k+1}=\lambda_k+\alpha_kp_\lambda.
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{IQP、EQP 与 SLQP}{}
+若每步直接求解含不等式的 QP 子问题，这类方法称为 IQP 型 SQP；它同时计算步长方向并估计主动集。EQP
+思想则分两步：先用一个较便宜的问题估计工作集，再在该工作集上求解等式约束 QP。SLQP
+（sequential linear-quadratic programming）先解线性规划
+\[
+\begin{array}{ll}
+  \min_p & f(x_k)+\nabla f(x_k)^\top p\\
+  \text{s.t.} &
+  \nabla c_i(x_k)^\top p+c_i(x_k)=0,\quad i\in\mathcal{E},\\
+  &
+  \nabla c_i(x_k)^\top p+c_i(x_k)\ge0,\quad i\in\mathcal{I},\\
+  &
+  \norm{p}_\infty\le\Delta_k^{\rm LP},
+\end{array}
+\]
+以识别工作集 \(\mathcal{W}_k\)，再求解带信赖域的 EQP 子问题计算二阶步。
+\end{Remark}
+
+\subsection{Maratos Effect}
+
+Merit function 可以保证全局化，但有时会拒绝一个非常好的 SQP 步，从而破坏快速局部收敛。这种现象称为
+Maratos effect。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/2026_03_4/maratos-effect.jpg}
+\caption{Maratos effect 的几何示意。}
+\end{figure}
+
+\begin{Example}{Maratos effect 的经典例子}{}
+考虑
+\[
+  \min_{x_1,x_2}\ f(x_1,x_2)=2(x_1^2+x_2^2-1)-x_1
+  \qquad
+  \text{s.t.}\qquad
+  c(x)=x_1^2+x_2^2-1=0.
+\]
+最优解为
+\[
+  x^\ast=(1,0)^\top,\qquad \lambda^\ast=\frac32.
+\]
+令
+\[
+  x_k=(\cos\theta,\sin\theta)^\top,
+  \qquad
+  p_k=(\sin^2\theta,-\sin\theta\cos\theta)^\top.
+\]
+则
+\[
+  x_k+p_k
+  =
+  (\cos\theta+\sin^2\theta,\ \sin\theta(1-\cos\theta))^\top.
+\]
+该试探点满足
+\[
+  \norm{x_k+p_k-x^\ast}_2=O(\norm{x_k-x^\ast}_2^2),
+\]
+所以它具有二次收敛所需要的局部精度。但同时
+\[
+  f(x_k+p_k)=\sin^2\theta-\cos\theta>-\cos\theta=f(x_k),
+\]
+并且
+\[
+  c(x_k+p_k)=\sin^2\theta>0=c(x_k).
+\]
+因此单调 merit function 会拒绝这个试探点，尽管它正沿着快速局部收敛轨道前进。
+\end{Example}
+
+常见补救方法有二阶修正（second-order correction）和非单调线搜索。等式约束下，一阶线性化只保证
+\[
+  c(x_k)+A(x_k)p_k=0,
+\]
+并不保证 \(c(x_k+p_k)=0\)。可加入修正步
+\[
+  \hat{p}_k
+  =
+  \argmin_p \norm{A(x_k)p+c(x_k+p_k)}_2^2,
+\]
+若 \(A(x_k)\) 满行秩，则最小范数修正为
+\[
+  \hat{p}_k
+  =
+  -A(x_k)^\top
+  \bigl(A(x_k)A(x_k)^\top\bigr)^{-1}c(x_k+p_k).
+\]
+另一类办法是允许 merit function 在有限窗口内非单调上升，以保护局部快速收敛步。
+
+\subsection{非线性内点法}
+
+对含不等式的 NLP 引入 slack 变量
+\[
+  c_{\mathcal{I}}(x)-s=0,\qquad s\ge0.
+\]
+令 \(y\) 为等式约束乘子，\(z\ge0\) 为不等式约束乘子。Lagrange 函数写为
+\[
+  \mathcal{L}(x,s,y,z)
+  =
+  f(x)-y^\top c_{\mathcal{E}}(x)-z^\top(c_{\mathcal{I}}(x)-s).
+\]
+KKT 条件为
+\[
+\begin{aligned}
+  \nabla f(x)-A_{\mathcal{E}}(x)^\top y-A_{\mathcal{I}}(x)^\top z&=0,\\
+  c_{\mathcal{E}}(x)&=0,\\
+  c_{\mathcal{I}}(x)-s&=0,\\
+  s&\ge0,\qquad z\ge0,\\
+  SZe&=0,
+\end{aligned}
+\]
+其中
+\[
+  S=\diag(s),\qquad Z=\diag(z),\qquad e=\mathbf{1}.
+\]
+
+\begin{Definition}{非线性内点法的扰动 KKT 系统}{}
+给定 barrier 参数 \(\tau>0\)，扰动系统为
+\[
+\begin{aligned}
+  \nabla f(x)-A_{\mathcal{E}}(x)^\top y-A_{\mathcal{I}}(x)^\top z&=0,\\
+  c_{\mathcal{E}}(x)&=0,\\
+  c_{\mathcal{I}}(x)-s&=0,\\
+  SZe&=\tau e,\\
+  s&>0,\qquad z>0.
+\end{aligned}
+\]
+\end{Definition}
+
+\begin{Remark}{中心路径存在性假设}{}
+设 \((x^\ast,s^\ast,y^\ast,z^\ast)\) 是 NLP 的一个解，并在该点满足 LICQ、严格互补条件和二阶充分条件。
+则对充分小的正数 \(\tau\)，扰动 KKT 系统在该解附近有局部唯一解
+\[
+  (x^{(\tau)},s^{(\tau)},y^{(\tau)},z^{(\tau)}),
+\]
+并形成局部中心路径
+\[
+  \mathcal{C}
+  =
+  \{(x^{(\tau)},s^{(\tau)},y^{(\tau)},z^{(\tau)}):0<\tau<\delta\}.
+\]
+当 \(\tau\downarrow0\) 时，中心路径上的点趋向原问题的 KKT 解。该结论的证明依赖隐函数定理：
+LICQ 与严格互补给出扰动 KKT 映射关于 \((x,s,y,z)\) 的 Jacobian 非奇异，二阶充分条件保证局部解分支稳定。
+\end{Remark}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \draw[->] (-0.15,0) -- (4.2,0) node[right] {\(s\)};
+  \draw[->] (0,-0.15) -- (0,3.1) node[above] {\(z\)};
+  \draw[thick, blue!65!black] plot[smooth] coordinates
+    {(0.35,2.55) (0.55,1.82) (0.85,1.18) (1.25,0.78) (1.85,0.48) (2.75,0.32)};
+  \foreach \x/\y/\lbl in {0.55/1.82/{\(\tau_1\)},1.25/0.78/{\(\tau_2\)},2.75/0.32/{\(\tau_3\)}} {
+    \fill (\x,\y) circle (1.3pt) node[above right] {\lbl};
+  }
+  \node at (2.55,1.55) {\(s_i z_i=\tau\)};
+  \node[below left] at (0,0) {KKT 极限};
+  \draw[->, red!70!black] (0.9,2.65) -- (1.55,1.65)
+    node[midway,right] {\(\tau\downarrow0\)};
+\end{tikzpicture}
+\caption{内点法中心路径的互补性视角：每个互补对满足 \(s_i z_i=\tau\)，随着 barrier 参数趋于零，路径逼近满足互补松弛 \(s_i z_i=0\) 的 KKT 点。示意图根据 NW06 Chapter 19 的 primal-dual interior-point 解释绘制 \cite{nocedal_wright_2006}。}
+\label{fig:nlp-central-path}
+\end{figure}
+
+定义残差
+\[
+\begin{aligned}
+  r^d&=\nabla f(x)-A_{\mathcal{E}}(x)^\top y-A_{\mathcal{I}}(x)^\top z,\\
+  r^p&=c_{\mathcal{E}}(x),\\
+  r^s&=c_{\mathcal{I}}(x)-s.
+\end{aligned}
+\]
+对扰动 KKT 系统做 Newton 线性化，并用对偶度量
+\[
+  \mu=\frac{s^\top z}{m_2},\qquad m_2=|\mathcal{I}|,
+\]
+可得中心化 Newton 系统
+\[
+\begin{bmatrix}
+  \nabla_{xx}^2\mathcal{L} & 0 & -A_{\mathcal{E}}(x)^\top & -A_{\mathcal{I}}(x)^\top\\
+  0 & Z & 0 & S\\
+  A_{\mathcal{E}}(x) & 0 & 0 & 0\\
+  A_{\mathcal{I}}(x) & -I & 0 & 0
+\end{bmatrix}
+\begin{bmatrix}
+  p_x\\ p_s\\ p_y\\ p_z
+\end{bmatrix}
+=
+\begin{bmatrix}
+  -r^d\\
+  -SZe+\sigma\mu e\\
+  -r^p\\
+  -r^s
+\end{bmatrix},
+\]
+其中 \(\sigma\in[0,1]\) 控制中心化程度。
+
+\begin{AlgorithmBox}{basic interior-point algorithm}{}
+给定 \(x_0\)、\(s_0>0\)，并计算初始 \(y_0,z_0>0\)。取
+\(\tau_0>0\)、\(\sigma,\kappa\in(0,1)\)。重复：
+\begin{enumerate}
+  \item 在当前 \(\tau_k\) 下，用 Newton 系统近似求解扰动 KKT 条件，直到误差
+  \[
+  E(x,s,y,z;\tau)
+  =
+  \max\{\norm{r^d},\norm{SZe-\tau e},\norm{r^p},\norm{r^s}\}
+  \]
+  足够小。
+  \item 用 fraction-to-the-boundary 规则保持
+  \[
+    s+\alpha_s p_s\ge(1-\kappa)s,
+    \qquad
+    z+\alpha_z p_z\ge(1-\kappa)z.
+  \]
+  \item 适当减小 \(\tau_k\)，继续下一轮 barrier 子问题。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{线性系统的规范消元}{}
+Newton 系统可写成对称形式。令
+\[
+  \Sigma=S^{-1}Z.
+\]
+消去 \(p_s\) 后得到
+\[
+\begin{bmatrix}
+  \nabla_{xx}^2\mathcal{L} & A_{\mathcal{E}}(x)^\top & A_{\mathcal{I}}(x)^\top\\
+  A_{\mathcal{E}}(x) & 0 & 0\\
+  A_{\mathcal{I}}(x) & 0 & -\Sigma^{-1}
+\end{bmatrix}
+\begin{bmatrix}
+  p_x\\ -p_y\\ -p_z
+\end{bmatrix}
+=
+\text{right-hand side}.
+\]
+若继续消去 \(p_z\)，得到更小的 KKT 型系统，其 Hessian 块为
+\[
+  \nabla_{xx}^2\mathcal{L}
+  +
+  A_{\mathcal{I}}(x)^\top S^{-1}Z A_{\mathcal{I}}(x).
+\]
+这也是本讲对 PPT 消元公式做维度修正后的标准形式。
+\end{Remark}
+
+\subsubsection{参数更新、正则化与步长接受}
+
+Barrier 参数可固定一段内层迭代后再减小，也可每步自适应更新。常用尺度是
+\[
+  \mu_k=\frac{s_k^\top z_k}{m_2},\qquad \tau_k=\sigma_k\mu_k.
+\]
+类似 Mehrotra predictor--corrector 的策略是：先取 affine-scaling 方向，计算
+\[
+  \mu_{\rm aff}
+  =
+  \frac{(s_k+\alpha_s^{\rm aff}p_s^{\rm aff})^\top
+  (z_k+\alpha_z^{\rm aff}p_z^{\rm aff})}{m_2},
+\]
+再设
+\[
+  \sigma_k=\left(\frac{\mu_{\rm aff}}{\mu_k}\right)^3.
+\]
+
+非凸 NLP 中，\(\nabla_{xx}^2\mathcal{L}\) 可能不定，\(A_{\mathcal{E}}\) 也可能接近秩亏。实际内点法常对线性系统正则化：
+\[
+  \nabla_{xx}^2\mathcal{L}\leftarrow \nabla_{xx}^2\mathcal{L}+\delta I,
+  \qquad
+  0\leftarrow -\gamma I
+\]
+放在等式乘子块上，以获得期望惯性并避免奇异。
+
+内点法也需要 merit function 或 filter 来接受步。一个常用 barrier merit function 为
+\[
+  \phi_\nu(x,s)
+  =
+  f(x)-\tau\sum_i\log s_i
+  +
+  \nu\norm{c_{\mathcal{E}}(x)}
+  +
+  \nu\norm{c_{\mathcal{I}}(x)-s},
+\]
+其中范数常取 \(\ell_1\) 或 \(\ell_2\)。回溯线搜索要求
+\[
+  \phi_\nu(x+\alpha_s p_x,\ s+\alpha_s p_s)
+  \le
+  \phi_\nu(x,s)+c_1\alpha_sD\phi_\nu(x,s)[p_x,p_s],
+\]
+同时保持 \(s,z>0\)。PPT 采用的最大 primal/dual 步长为
+\[
+\begin{aligned}
+  \alpha_s^{\max}
+  &=
+  \max\{\alpha\in(0,1]:s+\alpha p_s\ge(1-\kappa)s\},\\
+  \alpha_z^{\max}
+  &=
+  \max\{\alpha\in(0,1]:z+\alpha p_z\ge(1-\kappa)z\}.
+\end{aligned}
+\]
+回溯先在 \((0,\alpha_s^{\max}]\) 中选 \(\alpha_s\) 满足 merit 下降，再可取
+\[
+  \alpha_z=\alpha_s\alpha_z^{\max}/\alpha_s^{\max}.
+\]
+
+\begin{AlgorithmBox}{line-search interior-point algorithm}{}
+输入 \(x_0\)、\(s_0>0\)，并计算初始 \(y_0,z_0>0\)。给定
+\(\tau_0>0\)、\(\sigma,\kappa\in(0,1)\)、内层容差 \(\epsilon_{\tau_0}\) 和总容差
+\(\epsilon_{\rm TOL}\)。置 \(k=0\)：
+\begin{enumerate}
+  \item 当
+  \[
+    E(x_k,s_k,y_k,z_k;0)>\epsilon_{\rm TOL}
+  \]
+  时，进入外层循环。
+  \item 当
+  \[
+    E(x_k,s_k,y_k,z_k;\tau_k)>\epsilon_{\tau_k}
+  \]
+  时，解中心化 Newton 系统；若系统因非凸性或奇异性不适定，则按 PPT 说明加入正则化，得到
+  \((p_x,p_s,p_y,p_z)\)。
+  \item 用回溯线搜索选择 \(\alpha_s,\alpha_z\)，满足上面的 fraction-to-the-boundary 条件和
+  merit function 充分下降条件。
+  \item 更新
+  \[
+    (x_{k+1},s_{k+1},y_{k+1},z_{k+1})
+    =
+    (x_k,s_k,y_k,z_k)+(\alpha_s p_x,\alpha_s p_s,\alpha_z p_y,\alpha_z p_z),
+  \]
+  并令 \(k\leftarrow k+1\)。
+  \item 内层循环结束后，取
+  \[
+    \tau_{k+1}=\sigma\tau_k,\qquad
+    \epsilon_{\tau_{k+1}}=\sigma\epsilon_{\tau_k},
+  \]
+  继续下一轮 barrier 子问题。
+\end{enumerate}
+\end{AlgorithmBox}
+
+需要注意，基本 line-search 内点法本身不保证全局收敛。PPT 给出的简单警示例子是
+\[
+\begin{array}{ll}
+  \min_{x\in\R}\quad & x\\
+  \text{s.t.}\quad & x^2-s_1-1=0,\\
+  & x-s_2-\dfrac12=0,\\
+  & s_1\ge0,\qquad s_2\ge0.
+\end{array}
+\]
+该例说明，仅靠局部 Newton 步、正性保护和 merit function 回溯并不足以保证从任意初始点全局收敛。
+实际软件通常还要加入约束罚项、filter、恢复阶段或信赖域保护。
+
+\begin{Remark}{本讲复习重点}{}
+复习 NLP 算法时应围绕全局化机制组织：
+\begin{itemize}
+  \item 罚函数：二次罚函数逼近可行性，精确罚函数在适当罚参数下可保持原问题局部解；
+  \item 增广 Lagrangian：用乘子估计和二次罚项同时处理最优性与可行性；
+  \item ADMM：在可分结构下交替最小化增广 Lagrangian，并更新乘子；
+  \item SQP：每步求解局部 QP，并用 merit function、filter 或二阶校正处理全局化和 Maratos effect；
+  \item 非线性内点法：用 barrier 参数、中心化 KKT 系统和正性保护逼近互补条件。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+一般非线性约束使线性化模型、Hessian 曲率和可行性都可能失真，因此 NLP 算法必须配合全局化机制。
+罚函数和增广 Lagrangian 从目标层面惩罚约束违反，SQP 用一系列 QP 近似原问题，内点法则把不等式转为
+barrier 和互补方程。实际算法的稳健性通常来自这些模型与线搜索、信赖域、filter 或恢复阶段的组合。
+\end{Remark}

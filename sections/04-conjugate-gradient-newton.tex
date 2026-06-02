@@ -1,0 +1,829 @@
+\section{Lecture 4: 共轭梯度法与非精确 Newton 方法}
+
+\begin{Remark}{来源与参考文献}{}
+本讲的定义、算法、定理陈述和主要公式以 PPT \texttt{2026\_02\_3\_Slides\_Grad\_NumOpt} 为准。线性和非线性共轭梯度法的证明细节主要参考 NW06 Chapter 5 以及
+\cite{hestenes_stiefel_1952,polak_ribiere_1969,dai_yuan_1999,hager_zhang_2006}。
+Newton 方法、修正 Newton 方法和 Newton--CG 方法的证明补充主要参考 NW06 Sections 3.4 和 7.1--7.2，经典参考包括
+\cite{dembo_eisenstat_steihaug_1982,gill_murray_wright_1981}。
+\end{Remark}
+
+\begin{Remark}{覆盖说明}{}
+本讲覆盖 PPT \texttt{2026\_02\_3} 中的主要内容：二次优化与线性方程组的等价性、
+共轭方向、有限终止性、线性 CG 的实用形式、Krylov 空间和正交性质、非线性 CG 的
+FR/PR/HS/DY 参数、强 Wolfe 条件下 FR 方向的下降性、\(\liminf\) 意义下的全局收敛、
+PR/HS 的收敛性警告、重启动收敛速度结论、Newton 方法的推导与失败例子、局部二次收敛、
+Hessian 修正方法、特征值修正与单位矩阵修正、修正 Cholesky 主元保护、计算和存储代价、
+截断 CG 的负曲率和残差判据、Newton--CG 算法以及 Newton--CG 的局部收敛速度。
+\end{Remark}
+
+\subsection{线性共轭梯度法}
+
+设 \(A\in\R^{n\times n}\) 对称正定。二次优化问题
+\[
+  \min_{x\in\R^n}\;\phi(x)=\frac12x^\top Ax-b^\top x
+\]
+的一阶最优性条件为
+\[
+  \grad\phi(x)=Ax-b=0.
+\]
+因此该优化问题等价于求解线性方程组
+\[
+  Ax=b.
+\]
+下面记残差为
+\[
+  r(x)=Ax-b.
+\]
+
+\begin{Definition}{\(A\)-共轭方向}{}
+非零方向 \(p_0,\ldots,p_{n-1}\) 称为关于 \(A\) 共轭（\(A\)-conjugate），如果
+\[
+  p_i^\top A p_j=0,\qquad i\ne j.
+\]
+给定一组 \(A\)-共轭方向，共轭方向法（conjugate-direction method）按如下方式更新：
+\[
+  x_{k+1}=x_k+\alpha_kp_k,\qquad
+  \alpha_k=-\frac{r_k^\top p_k}{p_k^\top A p_k},
+  \qquad r_k=Ax_k-b.
+\]
+\end{Definition}
+
+\begin{Theorem}{共轭方向法的有限终止性}{}
+对任意初始点 \(x_0\in\R^n\)，若 \(p_0,\ldots,p_{n-1}\) 构成一组 \(A\)-共轭基，则共轭方向法至多 \(n\) 步收敛到
+\[
+  x^\ast=A^{-1}b.
+\]
+\end{Theorem}
+
+\begin{proof}
+由于 \(A\succ0\)，双线性型
+\[
+  \langle u,v\rangle_A=u^\top Av
+\]
+是一个内积。非零 \(A\)-共轭方向在该内积下两两正交，因此线性无关；共有 \(n\) 个方向，所以它们构成 \(\R^n\) 的一组基。于是可写
+\[
+  x^\ast-x_0=\sum_{i=0}^{n-1}\gamma_i p_i.
+\]
+
+线搜索步长 \(\alpha_k\) 是沿 \(p_k\) 的精确极小步长，因此
+\[
+  0=\frac{d}{d\alpha}\phi(x_k+\alpha p_k)\bigg|_{\alpha=\alpha_k}
+  =p_k^\top(Ax_{k+1}-b)
+  =p_k^\top r_{k+1}.
+\]
+又因为
+\[
+  x_{k+1}=x_0+\sum_{i=0}^k\alpha_i p_i,
+\]
+所以对任意 \(j\le k\)，
+\[
+\begin{aligned}
+  p_j^\top r_{k+1}
+  &=p_j^\top A(x_{k+1}-x^\ast)  \\
+  &=p_j^\top A
+  \left(
+    \sum_{i=0}^k\alpha_i p_i
+    -\sum_{i=0}^{n-1}\gamma_i p_i
+  \right)  \\
+  &=(\alpha_j-\gamma_j)p_j^\top Ap_j.
+\end{aligned}
+\]
+左端为 \(0\)：当 \(j=k\) 时来自当前步精确线搜索；当 \(j<k\) 时，该正交性在第 \(j\) 步已经成立，之后沿 \(A\)-共轭方向更新不会破坏它。因此 \(\alpha_j=\gamma_j\)。经过 \(n\) 步后所有系数都被恢复，故 \(x_n=x^\ast\)。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \draw[gray!35] (0,0) ellipse (2.7 and 1.25);
+  \draw[gray!30] (0,0) ellipse (1.8 and 0.82);
+  \draw[gray!25] (0,0) ellipse (0.95 and 0.43);
+  \fill (0,0) circle (1.3pt) node[below left] {\(x^\ast\)};
+  \fill (-2.1,0.55) circle (1.3pt) node[left] {\(x_0\)};
+  \draw[->, very thick, blue!70!black] (-2.1,0.55) -- (-0.45,0.35)
+    node[midway,above] {\(p_0\)};
+  \draw[->, very thick, teal!70!black] (-0.45,0.35) -- (0.1,-0.05)
+    node[midway,right] {\(p_1\)};
+  \draw[->, red!70!black] (-0.45,0.35) -- (0.75,0.9)
+    node[right] {\(\nabla\phi\)};
+  \node at (1.7,-1.05) {\(p_i^\top A p_j=0\)};
+\end{tikzpicture}
+\caption{线性 CG 的几何图像：二次目标的等值线是椭圆，方向在 \(A\)-内积下共轭，而不是通常欧氏正交。精确线搜索使每一步在当前 Krylov 仿射子空间上达到极小；示意图根据 NW06 Chapter 5 绘制 \cite{nocedal_wright_2006}。}
+\label{fig:cg-conjugate-directions}
+\end{figure}
+
+\begin{AlgorithmBox}{线性共轭梯度法}{}
+给定初始点 \(x_0\)，令
+\[
+  r_0=Ax_0-b,\qquad p_0=-r_0.
+\]
+对 \(k=0,1,\ldots\)，直到 \(r_k=0\)：
+\begin{enumerate}
+  \item 计算
+  \[
+    \alpha_k=\frac{r_k^\top r_k}{p_k^\top Ap_k}.
+  \]
+  \item 更新
+  \[
+    x_{k+1}=x_k+\alpha_kp_k.
+  \]
+  \item 更新残差
+  \[
+    r_{k+1}=r_k+\alpha_kAp_k.
+  \]
+  \item 计算
+  \[
+    \beta_{k+1}
+    =
+    \frac{r_{k+1}^\top r_{k+1}}{r_k^\top r_k}.
+  \]
+  \item 更新方向
+  \[
+    p_{k+1}=-r_{k+1}+\beta_{k+1}p_k.
+  \]
+\end{enumerate}
+该算法每步的主要代价是一次矩阵向量乘法 \(Ap_k\)。
+\end{AlgorithmBox}
+
+\begin{Theorem}{CG 的 Krylov 空间与最优性性质}{}
+若 CG 的第 \(k\) 个迭代点尚未达到精确解，则
+\[
+\begin{aligned}
+\operatorname{span}(r_0,\ldots,r_k)
+  &=
+  \operatorname{span}(r_0,Ar_0,\ldots,A^kr_0),\\
+\operatorname{span}(p_0,\ldots,p_k)
+  &=
+  \operatorname{span}(r_0,Ar_0,\ldots,A^kr_0),
+\end{aligned}
+\]
+并且
+\[
+  r_k^\top p_i=0,\qquad
+  p_k^\top Ap_i=0,\qquad i<k.
+\]
+此外，\(x_k\) 是 \(\phi\) 在仿射子空间
+\[
+  x_0+\operatorname{span}(p_0,\ldots,p_{k-1})
+\]
+上的极小点。精确算术下，CG 至多 \(n\) 步终止。
+\end{Theorem}
+
+\begin{proof}
+用归纳法说明结构性质。\(k=0\) 时，
+\[
+  p_0=-r_0,
+\]
+两个空间都等于 \(\operatorname{span}(r_0)\)。假设结论对 \(k-1\) 成立。由残差递推
+\[
+  r_k=r_{k-1}+\alpha_{k-1}Ap_{k-1},
+\]
+且 \(p_{k-1}\in\operatorname{span}(r_0,Ar_0,\ldots,A^{k-1}r_0)\)，可知
+\[
+  r_k\in\operatorname{span}(r_0,Ar_0,\ldots,A^kr_0).
+\]
+
+精确算术下，残差序列两两正交；方向更新
+\[
+  p_k=-r_k+\beta_kp_{k-1}
+\]
+又保证 \(p_k\) 仍属于同一 Krylov 空间。选择
+\[
+  \beta_k=\frac{r_k^\top r_k}{r_{k-1}^\top r_{k-1}}
+\]
+等价于强制
+\[
+  p_k^\top Ap_{k-1}=0.
+\]
+结合归纳假设可得 \(p_k^\top Ap_i=0\) 对所有 \(i<k\) 成立。
+
+最后，\(x_k\) 是上述仿射子空间上的极小点，因为该限制二次问题的一阶条件正是
+\[
+  p_i^\top(Ax_k-b)=p_i^\top r_k=0,
+  \qquad i=0,\ldots,k-1.
+\]
+当 \(k=n\) 时，搜索方向张成整个 \(\R^n\)，限制极小点就是无约束极小点。
+\end{proof}
+
+\subsection{非线性共轭梯度法}
+
+对一般光滑非线性目标函数，记
+\[
+  g_k=\grad f(x_k).
+\]
+非线性共轭梯度法（nonlinear conjugate gradient, nonlinear CG）的基本形式为
+\[
+  x_{k+1}=x_k+\alpha_kp_k,\qquad
+  p_{k+1}=-g_{k+1}+\beta_{k+1}p_k,
+\]
+其中 \(\alpha_k\) 由线搜索确定，\(\beta_{k+1}\) 用来继承前一步方向的信息。
+
+\begin{Definition}{经典非线性 CG 参数}{}
+记
+\[
+  y_k=g_{k+1}-g_k.
+\]
+常见的 \(\beta\) 公式包括：
+\[
+  \beta_{k+1}^{\mathrm{FR}}
+  =
+  \frac{g_{k+1}^\top g_{k+1}}{g_k^\top g_k},
+\]
+\[
+  \beta_{k+1}^{\mathrm{PR}}
+  =
+  \frac{g_{k+1}^\top y_k}{g_k^\top g_k},
+  \qquad
+  \beta_{k+1}^{\mathrm{HS}}
+  =
+  \frac{g_{k+1}^\top y_k}{y_k^\top p_k},
+\]
+以及
+\[
+  \beta_{k+1}^{\mathrm{DY}}
+  =
+  \frac{g_{k+1}^\top g_{k+1}}{y_k^\top p_k}.
+\]
+在精确线搜索下，\(g_{k+1}^\top p_k=0\)，因此 PR 和 HS 公式等价。
+\end{Definition}
+
+\begin{Theorem}{强 Wolfe 条件下 FR 方向为下降方向}{}
+设 \(\{x_k\}\) 由采用 Fletcher--Reeves 参数的非线性 CG 方法生成，线搜索满足强 Wolfe 条件，并且
+\[
+  0<c_1<c_2<\frac12.
+\]
+则在尚未终止的迭代上，每个搜索方向都是下降方向，并且
+\[
+  -\frac{1}{1-c_2}
+  \le
+  \frac{g_k^\top p_k}{\norm{g_k}^2}
+  \le
+  \frac{2c_2-1}{1-c_2},
+  \qquad k\ge0.
+\]
+\end{Theorem}
+
+\begin{proof}
+记
+\[
+  \delta_k=\frac{g_k^\top p_k}{\norm{g_k}^2}.
+\]
+当 \(k=0\) 时，\(p_0=-g_0\)，所以 \(\delta_0=-1\)，显然满足上述不等式。
+
+假设第 \(k\) 步满足该界。由 FR 更新公式，
+\[
+  p_{k+1}
+  =
+  -g_{k+1}
+  +
+  \frac{\norm{g_{k+1}}^2}{\norm{g_k}^2}p_k.
+\]
+两边与 \(g_{k+1}\) 作内积并除以 \(\norm{g_{k+1}}^2\)，得
+\[
+  \delta_{k+1}
+  =
+  -1+
+  \frac{g_{k+1}^\top p_k}{\norm{g_k}^2}.
+\]
+强 Wolfe 曲率条件给出
+\[
+  |g_{k+1}^\top p_k|
+  \le c_2|g_k^\top p_k|
+  =
+  -c_2\delta_k\norm{g_k}^2,
+\]
+其中利用了 \(\delta_k<0\)。因此
+\[
+  -1+c_2\delta_k
+  \le
+  \delta_{k+1}
+  \le
+  -1-c_2\delta_k.
+\]
+结合归纳假设可得
+\[
+  \delta_{k+1}
+  \le
+  -1+\frac{c_2}{1-c_2}
+  =
+  \frac{2c_2-1}{1-c_2},
+\]
+并且
+\[
+  \delta_{k+1}
+  \ge
+  -1-\frac{c_2}{1-c_2}
+  =
+  -\frac{1}{1-c_2}.
+\]
+所以结论对所有 \(k\) 成立。由于右端
+\[
+  \frac{2c_2-1}{1-c_2}<0,
+\]
+故 \(g_k^\top p_k<0\)，每个 \(p_k\) 都是下降方向。
+\end{proof}
+
+\begin{Theorem}{FR 非线性 CG 的全局收敛性}{}
+设水平集
+\[
+  \mathcal{N}_{x_0}=\{x:f(x)\le f(x_0)\}
+\]
+有界。设 \(f\in C^1\)，且 \(\grad f\) 在 \(\mathcal{N}_{x_0}\) 上 Lipschitz 连续。若 FR 非线性 CG 方法使用强 Wolfe 线搜索，并且 \(0<c_1<c_2<1/2\)，则该方法要么有限步终止于驻点，要么
+\[
+  \liminf_{k\to\infty}\norm{\grad f(x_k)}=0.
+\]
+\end{Theorem}
+
+\begin{proof}
+反设方法不终止，且存在 \(\gamma>0\)，使得对充分大的 \(k\)，都有
+\[
+  \norm{g_k}\ge\gamma.
+\]
+去掉有限多个初始项不影响级数收敛性，所以下面可直接认为该下界对所有 \(k\) 成立。由于水平集有界且 \(\grad f\) 在其上 Lipschitz 连续，存在常数 \(\bar\gamma>0\)，使
+\[
+  \norm{g_k}\le\bar\gamma,\qquad k=0,1,\ldots.
+\]
+由上一条定理，
+\[
+  -g_k^\top p_k
+  \ge
+  \frac{1-2c_2}{1-c_2}\norm{g_k}^2.
+\]
+因此若
+\[
+  \cos\theta_k
+  =
+  -\frac{g_k^\top p_k}{\norm{g_k}\norm{p_k}},
+\]
+则
+\[
+  \cos\theta_k
+  \ge
+  c_4\frac{\norm{g_k}}{\norm{p_k}},
+  \qquad
+  c_4=\frac{1-2c_2}{1-c_2}>0.
+\]
+由 Lecture 3 的 Zoutendijk 条件，
+\[
+  \sum_{k=0}^{\infty}\cos^2\theta_k\norm{g_k}^2<\infty,
+\]
+从而
+\[
+  \sum_{k=0}^{\infty}
+  \frac{\norm{g_k}^4}{\norm{p_k}^2}<\infty.
+\]
+再由 \(\norm{g_k}\ge\gamma\)，得到
+\[
+  \sum_{k=0}^{\infty}\frac{1}{\norm{p_k}^2}<\infty.
+\]
+
+另一方面，FR 方向满足
+\[
+  p_k=-g_k+\beta_k^{\mathrm{FR}}p_{k-1},
+  \qquad
+  \beta_k^{\mathrm{FR}}=\frac{\norm{g_k}^2}{\norm{g_{k-1}}^2}.
+\]
+强 Wolfe 曲率条件和上一条定理给出
+\[
+  |g_k^\top p_{k-1}|
+  \le
+  -c_2g_{k-1}^\top p_{k-1}
+  \le
+  \frac{c_2}{1-c_2}\norm{g_{k-1}}^2.
+\]
+因此
+\[
+  \norm{p_k}^2
+  \le
+  \frac{1+c_2}{1-c_2}\norm{g_k}^2
+  +
+  \left(\beta_k^{\mathrm{FR}}\right)^2\norm{p_{k-1}}^2.
+\]
+记 \(c_3=(1+c_2)/(1-c_2)\)。反复展开上式，并利用 \(p_0=-g_0\)，得到 NW06 Theorem 5.7 证明中的估计
+\[
+  \norm{p_k}^2
+  \le
+  c_3\norm{g_k}^4
+  \sum_{j=0}^k\norm{g_j}^{-2}.
+\]
+由 \(\gamma\le\norm{g_j}\le\bar\gamma\)，可得
+\[
+  \norm{p_k}^2
+  \le
+  \frac{c_3\bar\gamma^4}{\gamma^2}(k+1).
+\]
+于是
+\[
+  \sum_{k=0}^{\infty}\frac{1}{\norm{p_k}^2}
+  \ge
+  \frac{\gamma^2}{c_3\bar\gamma^4}
+  \sum_{k=0}^{\infty}\frac{1}{k+1}
+  =
+  \infty,
+\]
+这与前面由 Zoutendijk 条件推出的有限性矛盾。因此 \(\norm{g_k}\) 不可能有正下界，只能有
+\[
+  \liminf_{k\to\infty}\norm{g_k}=0.
+\]
+\end{proof}
+
+\begin{Remark}{PR、HS、DY 与重启动}{}
+PR 和 HS 公式在实践中常常比 FR 更有效，但未修正的 PR/HS 方法在简单假设下并不自动具有全局收敛性。Dai--Yuan 公式的提出正是为了获得更强的全局收敛性质。许多后续修正会显式加入充分下降条件或修正共轭性条件，相关综述可参考 \cite{hager_zhang_2006}。即使采用精确线搜索，在凸二次问题上，如果初始方向不是负梯度方向，局部收敛也可能只有线性速度 \cite{powell_1976}。在经典假设下，每 \(n\) 步重启动一次，可得到 PR 和 FR 方法的 \(n\)-步二次收敛结论 \cite{cohen_1972}。
+\end{Remark}
+
+\subsection{Newton 方法}
+
+Newton 方法可以看作对方程
+\[
+  \grad f(x)=0
+\]
+应用 Newton 求根。由一阶近似
+\[
+  \grad f(x+p)
+  \approx
+  \grad f(x)+\hess f(x)p,
+\]
+希望令右端为 \(0\)，得到 Newton 方程
+\[
+  \hess f(x)p=-\grad f(x).
+\]
+若 \(\hess f(x)\) 非奇异，则纯 Newton 迭代为
+\[
+  x_+=x-\hess f(x)^{-1}\grad f(x).
+\]
+
+\begin{AlgorithmBox}{纯 Newton 方法}{}
+给定初始点 \(x_0\)。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 求解 Newton 方程
+  \[
+    \hess f(x_k)p_k=-\grad f(x_k).
+  \]
+  \item 令
+  \[
+    x_{k+1}=x_k+p_k.
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Remark}{Newton 方向的下降性}{}
+记 \(g=\grad f(x)\)、\(H=\hess f(x)\)。若 \(H\succ0\)，Newton 方向 \(p=-H^{-1}g\) 满足
+\[
+  g^\top p=-g^\top H^{-1}g<0
+\]
+（除非 \(g=0\)），所以它是下降方向。等价地，
+\[
+  -p^\top g=g^\top H^{-1}g>0.
+\]
+若 Hessian 奇异或不定，Newton 方程可能无解，或者解出来的方向不一定下降；这正是后面需要 Hessian 修正和 Newton--CG 的原因。
+\end{Remark}
+
+\begin{Example}{Newton 方法不一定全局收敛}{}
+考虑
+\[
+  f(x)=\frac14x^4-x^2+2x,
+  \qquad
+  f'(x)=x^3-2x+2,
+  \qquad
+  f''(x)=3x^2-2.
+\]
+从 \(x_0=0\) 出发，Newton 迭代给出
+\[
+  x_1
+  =
+  x_0-\frac{f'(x_0)}{f''(x_0)}
+  =
+  0-\frac{2}{-2}
+  =
+  1.
+\]
+而从 \(x_1=1\) 出发，
+\[
+  x_2
+  =
+  1-\frac{f'(1)}{f''(1)}
+  =
+  1-\frac{1}{1}
+  =
+  0.
+\]
+因此迭代在 \(0\) 和 \(1\) 之间循环。Newton 方法本质上是局部方法，若要从远离解的初始点稳定收敛，通常需要线搜索或信赖域等全局化策略。
+\end{Example}
+
+\begin{Theorem}{Newton 方法的局部二次收敛}{}
+设 \(x^\ast\) 是极小点，满足
+\[
+  \grad f(x^\ast)=0,\qquad
+  \hess f(x^\ast)\succ0.
+\]
+若 \(f\in C^2\)，且 \(\hess f\) 在 \(x^\ast\) 的某个邻域内 Lipschitz 连续，则当初始点 \(x_0\) 充分接近 \(x^\ast\) 时，纯 Newton 迭代收敛到 \(x^\ast\)，并且对充分大的 \(k\)，
+\[
+  \norm{x_{k+1}-x^\ast}
+  \le
+  C\norm{x_k-x^\ast}^2.
+\]
+\end{Theorem}
+
+\begin{proof}
+记
+\[
+  e_k=x_k-x^\ast,\qquad H_k=\hess f(x_k).
+\]
+由于 \(\hess f(x^\ast)\succ0\) 且 \(\hess f\) 连续，在 \(x^\ast\) 的某个邻域 \(U\) 内，\(H_k\) 非奇异并且
+\[
+  \norm{H_k^{-1}}\le C_H.
+\]
+当 \(x_k\in U\) 时，
+\[
+\begin{aligned}
+  e_{k+1}
+  &=
+  x_k-H_k^{-1}\grad f(x_k)-x^\ast  \\
+  &=
+  H_k^{-1}\bigl(H_ke_k-\grad f(x_k)\bigr).
+\end{aligned}
+\]
+利用 \(\grad f(x^\ast)=0\) 和积分 Taylor 公式，
+\[
+  \grad f(x_k)
+  =
+  \int_0^1
+  \hess f(x^\ast+te_k)e_k\,dt.
+\]
+于是
+\[
+  H_ke_k-\grad f(x_k)
+  =
+  \int_0^1
+  \bigl(
+    \hess f(x_k)-\hess f(x^\ast+te_k)
+  \bigr)e_k\,dt.
+\]
+若 Hessian 的 Lipschitz 常数为 \(L\)，则
+\[
+  \norm{\hess f(x_k)-\hess f(x^\ast+te_k)}
+  \le
+  L(1-t)\norm{e_k}.
+\]
+因此
+\[
+  \norm{e_{k+1}}
+  \le
+  C_H\int_0^1L(1-t)\norm{e_k}^2\,dt
+  =
+  \frac{C_HL}{2}\norm{e_k}^2.
+\]
+这给出二次收敛估计。局部收敛性可通过选取足够小的邻域，使 Newton 映射把该邻域映入自身而得到。
+\end{proof}
+
+\subsection{修正 Newton 与非精确 Newton 方向}
+
+Newton 方程
+\[
+  \hess f(x)p=-\grad f(x)
+\]
+在 Hessian 奇异或不定时可能没有合适解；即使有解，方向 \(p\) 也不一定是下降方向。修正 Newton 方法通过求解
+\[
+  \bigl(\hess f(x_k)+E_k\bigr)p_k
+  =
+  -\grad f(x_k)
+\]
+来构造方向，其中当 \(\hess f(x_k)\) 已经足够正定时取 \(E_k=0\)，否则选择 \(E_k\)，使得
+\[
+  \hess f(x_k)+E_k
+\]
+正定。
+
+\begin{AlgorithmBox}{带线搜索的修正 Newton 方法}{}
+对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 选择修正矩阵 \(E_k\)，使
+  \[
+    B_k=\hess f(x_k)+E_k
+  \]
+  正定。
+  \item 精确或近似求解
+  \[
+    B_kp_k=-\grad f(x_k).
+  \]
+  \item 用全局收敛的线搜索条件选取 \(\alpha_k\)。
+  \item 令
+  \[
+    x_{k+1}=x_k+\alpha_kp_k.
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+常见的 Hessian 修正包括特征值修正、添加单位矩阵倍数、修正 Cholesky 分解和截断共轭梯度法。
+
+\begin{Remark}{特征值修正与单位矩阵修正}{}
+设
+\[
+  \hess f(x)=Q\Lambda Q^\top
+  =
+  \sum_i\lambda_iq_iq_i^\top.
+\]
+一种理论上透明的修正是把 Hessian 投影到半正定矩阵锥上：
+\[
+  B=\sum_i\max\{\lambda_i,0\}q_iq_i^\top.
+\]
+这是 Frobenius 范数意义下的最近半正定近似。但 \(B\) 可能奇异，因此方程
+\[
+  Bp=-g
+\]
+不一定有解。
+
+另一种思路是修正逆 Hessian：
+\[
+  H=
+  \sum_i\max\{1/\lambda_i,0\}q_iq_i^\top,
+  \qquad
+  p=-H\grad f(x),
+\]
+其中表达式只在相应特征值可解释时使用。实践中通常把特征值下界抬高到某个小正数 \(\delta>0\)，例如使用
+\[
+  Q\diag(\max\{\lambda_i,\delta\})Q^\top.
+\]
+这些谱修正需要特征值分解，代价较高。更便宜的做法是选择 \(\tau>0\)，使
+\[
+  \hess f(x)+\tau I\succeq\delta I.
+\]
+关键在于如何估计安全的 \(\tau\)，本质上就是估计 \(-\lambda_{\min}\) 的上界。
+\end{Remark}
+
+\begin{Remark}{修正 Cholesky 分解}{}
+若矩阵 \(A=\hess f(x)\) 对称正定，则存在唯一的
+\[
+  A=LDL^\top
+\]
+分解，其中 \(L\) 为单位下三角矩阵，\(D\) 为正对角矩阵。普通 \(LDL^\top\) 分解中，第 \(j\) 个主元可写为
+\[
+  c_{jj}
+  =
+  a_{jj}
+  -
+  \sum_{s=1}^{j-1}d_sl_{js}^2.
+\]
+若矩阵不是正定的，则某些主元可能过小或为负。修正 Cholesky 的思想是在必要时调整主元，例如给定 \(\delta>0\) 和 \(\beta>0\)，取
+\[
+  d_j
+  \leftarrow
+  \max\left\{
+    |c_{jj}|,
+    \left(
+      \frac{\max_{j<i\le n}|c_{ij}|}{\beta}
+    \right)^2,
+    \delta
+  \right\}.
+\]
+这样可保证
+\[
+  d_j\ge\delta,
+\]
+并控制缩放后的次对角元素
+\[
+  |l_{ij}|\sqrt{d_j}\le\beta.
+\]
+适当选取参数时，修正矩阵的范数和条件数可以得到控制。为保持数值稳定性和稀疏性，也可配合置换矩阵使用。对稠密矩阵，存储量为 \(O(n^2)\)，分解代价约为 \(O(n^3/3)\)。
+\end{Remark}
+
+\subsection{Newton--CG 方法}
+
+Newton--CG（Newton conjugate-gradient）方法用 CG 作为 Newton 方程的内层求解器，但不会总是把线性系统解到很高精度。当残差已经足够小，或者检测到负曲率时，内层 CG 会提前终止。
+
+该方法的优点是可以只使用 Hessian--vector product，而不显式形成或分解 Hessian。若在稠密 Hessian 上运行满 \(n\) 步 CG，代价可能高于直接分解；但在大规模问题和早期迭代中，截断 CG 往往只需少量内层步。
+
+\begin{AlgorithmBox}{求解 \(Bp=-g\) 的截断 CG}{}
+初始化
+\[
+  p_0=0,\qquad r_0=g,\qquad d_0=-r_0.
+\]
+对 \(j=0,1,\ldots\)：
+\begin{enumerate}
+  \item 若
+  \[
+    d_j^\top Bd_j\le0,
+  \]
+  则检测到非正曲率。当 \(j=0\) 时返回 \(-g\)；当 \(j>0\) 时返回 \(p_j\)。在全局收敛保护版本中，可将判据替换为
+  \[
+    d_j^\top Bd_j\le\epsilon\norm{d_j}^2,
+    \qquad \epsilon>0.
+  \]
+  \item 计算
+  \[
+    \alpha_j=\frac{r_j^\top r_j}{d_j^\top Bd_j},
+    \qquad
+    p_{j+1}=p_j+\alpha_jd_j.
+  \]
+  \item 更新
+  \[
+    r_{j+1}=r_j+\alpha_jBd_j,
+    \qquad
+    \beta_{j+1}=
+    \frac{r_{j+1}^\top r_{j+1}}{r_j^\top r_j},
+  \]
+  \[
+    d_{j+1}=-r_{j+1}+\beta_{j+1}d_j.
+  \]
+  \item 若
+  \[
+    \norm{r_{j+1}}
+    \le
+    \norm{r_0}\min\{\norm{r_0}^{\theta},\kappa\},
+  \]
+  其中 \(\theta>0\)、\(\kappa\in(0,1)\) 为给定参数，则返回 \(p_{j+1}\)。
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{AlgorithmBox}{Newton--CG 方法}{}
+给定初始点 \(x_0\)。对 \(k=0,1,\ldots\)：
+\begin{enumerate}
+  \item 对
+  \[
+    B=\hess f(x_k),\qquad g=\grad f(x_k),
+  \]
+  应用截断 CG，得到搜索方向 \(p_k\)。
+  \item 用线搜索条件选取 \(\alpha_k\)；若单位步长 \(\alpha_k=1\) 被接受，则优先使用单位步长。
+  \item 更新
+  \[
+    x_{k+1}=x_k+\alpha_kp_k.
+  \]
+\end{enumerate}
+\end{AlgorithmBox}
+
+\begin{Theorem}{Newton--CG 的局部收敛速度}{}
+设 \(\{x_k\}\) 由 Newton--CG 方法生成，其中 \(\kappa\in(0,1)\)、\(\theta>0\)。设 \(x^\ast\) 是极小点，\(\hess f\) 在 \(x^\ast\) 附近存在且连续，并满足
+\[
+  \hess f(x^\ast)\succ0.
+\]
+若 \(x_k\to x^\ast\)，则收敛速度为超线性。若进一步 \(\hess f\) 在 \(x^\ast\) 附近 Lipschitz 连续，则按通常的大 \(O\) 意义，收敛阶达到
+\[
+  \min\{1+\theta,2\}.
+\]
+\end{Theorem}
+
+\begin{proof}
+当 \(x_k\) 足够接近 \(x^\ast\) 时，由 \(\hess f(x^\ast)\succ0\) 和连续性可知
+\[
+  H_k=\hess f(x_k)
+\]
+一致正定。因此截断 CG 最终不会因为负曲率而停止，而会返回满足残差条件的方向：
+\[
+  r_k^N:=H_kp_k+\grad f(x_k),
+\]
+并且
+\[
+  \norm{r_k^N}
+  \le
+  \eta_k\norm{\grad f(x_k)},
+  \qquad
+  \eta_k=\min\{\norm{\grad f(x_k)}^\theta,\kappa\}.
+\]
+由于 \(x_k\to x^\ast\) 且 \(\grad f(x^\ast)=0\)，有 \(\eta_k\to0\)。这正是非精确 Newton 方法中的 forcing term 条件，因此标准非精确 Newton 理论给出超线性收敛。
+
+若 Hessian 进一步 Lipschitz 连续，则结合 Newton 方法的误差恒等式和残差扰动，有
+\[
+  e_{k+1}
+  =
+  H_k^{-1}
+  \bigl(
+    H_ke_k-\grad f(x_k)+r_k^N
+  \bigr),
+  \qquad e_k=x_k-x^\ast.
+\]
+Taylor 余项贡献 \(O(\norm{e_k}^2)\)。又因为
+\[
+  \grad f(x_k)
+  =
+  \hess f(x^\ast)e_k+O(\norm{e_k}^2),
+\]
+残差条件贡献
+\[
+  O(\eta_k\norm{\grad f(x_k)})
+  =
+  O(\norm{e_k}^{1+\theta}).
+\]
+两者合并得到
+\[
+  \norm{e_{k+1}}
+  =
+  O\bigl(\norm{e_k}^{\min\{1+\theta,2\}}\bigr).
+\]
+在该邻域内，Newton--CG 方向足够接近精确 Newton 方向，因此线搜索最终会接受单位步长。
+\end{proof}
+
+\begin{Remark}{本讲复习重点}{}
+复习本讲时应把线性代数结构和优化结构对应起来：
+\begin{itemize}
+  \item 线性 CG 等价于在 Krylov 子空间中求解 SPD 二次模型；
+  \item 共轭方向、残差正交和有限终止性是线性 CG 的三条基本性质；
+  \item 非线性 CG 的 FR/PR/HS/DY 参数需要配合 Wolfe 条件和重启动策略理解；
+  \item Newton 方法的局部二次收敛依赖 Hessian 正定、Lipschitz 连续和单位步长接受；
+  \item 修正 Newton 与 Newton--CG 通过曲率修正、负曲率检测和截断残差处理不定或大规模 Hessian。
+\end{itemize}
+\end{Remark}
+
+\begin{Remark}{本讲小结}{}
+本讲展示了曲率信息如何提升一阶方法的效率。CG 在不显式分解矩阵的情况下利用 Krylov 子空间逼近
+Newton 方程解；Newton 方法用二阶模型换取快速局部收敛；Newton--CG 则把二者结合，用迭代线性代数
+和曲率检测处理大规模或不定情形。
+\end{Remark}

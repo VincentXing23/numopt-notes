@@ -1,0 +1,88 @@
+% Color palette (kept consistent with OR notes)
+\definecolor{DefBlue}{RGB}{0,114,189}
+\definecolor{ThmRed}{RGB}{217,83,25}
+\definecolor{PropGreen}{RGB}{120,177,89}
+\definecolor{LemPurple}{RGB}{142,68,173}
+\definecolor{AlgoOrange}{RGB}{240,130,80}
+\definecolor{ExGray}{RGB}{127,127,127}
+
+% Shared tcolorbox style
+\tcbset{
+  orbox/.style={
+    enhanced,
+    breakable,
+    attach boxed title to top left={yshift=-2mm,xshift=2mm},
+    boxed title style={sharp corners},
+    colback=white,
+    fonttitle=\bfseries,
+    before skip=10pt plus 2pt,
+    after skip=10pt plus 2pt
+  }
+}
+
+% Theorem-like environments
+\newtcbtheorem[number within=section]{Definition}{Definition}{
+  orbox, colframe=DefBlue, boxed title style={colback=DefBlue}
+}{def}
+
+\newtcbtheorem[number within=section]{Theorem}{Theorem}{
+  orbox, colframe=ThmRed, boxed title style={colback=ThmRed}
+}{thm}
+
+\newtcbtheorem[number within=section]{Proposition}{Proposition}{
+  orbox, colframe=PropGreen, boxed title style={colback=PropGreen}
+}{prop}
+
+\newtcbtheorem[number within=section]{Lemma}{Lemma}{
+  orbox, colframe=LemPurple, boxed title style={colback=LemPurple}
+}{lem}
+
+\newtcbtheorem[number within=section]{AlgorithmBox}{Algorithm}{
+  orbox, colframe=AlgoOrange, boxed title style={colback=AlgoOrange}
+}{alg}
+
+\newtcbtheorem[number within=section]{Example}{Example}{
+  orbox, colframe=ExGray, boxed title style={colback=ExGray}
+}{ex}
+
+\newtcbtheorem[number within=section]{Remark}{Remark}{
+  orbox, colframe=gray!55, boxed title style={colback=black!45},
+  fonttitle=\bfseries
+}{rmk}
+
+\newtcbtheorem[number within=section]{Exercise}{Exercise}{
+  orbox, colframe=black!60, boxed title style={colback=black!60}
+}{exe}
+
+% cleveref names for tcolorbox counters
+\makeatletter
+\crefname{tcb@cnt@Definition}{definition}{definitions}
+\Crefname{tcb@cnt@Definition}{Definition}{Definitions}
+\crefname{tcb@cnt@Theorem}{theorem}{theorems}
+\Crefname{tcb@cnt@Theorem}{Theorem}{Theorems}
+\crefname{tcb@cnt@Proposition}{proposition}{propositions}
+\Crefname{tcb@cnt@Proposition}{Proposition}{Propositions}
+\crefname{tcb@cnt@Lemma}{lemma}{lemmas}
+\Crefname{tcb@cnt@Lemma}{Lemma}{Lemmas}
+\crefname{tcb@cnt@AlgorithmBox}{algorithm}{algorithms}
+\Crefname{tcb@cnt@AlgorithmBox}{Algorithm}{Algorithms}
+\crefname{tcb@cnt@Example}{example}{examples}
+\Crefname{tcb@cnt@Example}{Example}{Examples}
+\crefname{tcb@cnt@Remark}{remark}{remarks}
+\Crefname{tcb@cnt@Remark}{Remark}{Remarks}
+\crefname{tcb@cnt@Exercise}{exercise}{exercises}
+\Crefname{tcb@cnt@Exercise}{Exercise}{Exercises}
+\makeatother
+
+% Proof and solution environments
+\renewenvironment{proof}[1][Proof]{%
+  \par\noindent\textbf{#1.}\ \itshape
+}{%
+  \par\noindent\upshape\hfill$\blacksquare$\par
+}
+
+\newenvironment{solution}[1][Solution]{%
+  \par\noindent\textbf{#1.}\ \itshape
+}{%
+  \par\noindent\upshape\hfill$\square$\par
+}
